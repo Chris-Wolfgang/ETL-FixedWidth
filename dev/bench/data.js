@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795833890072,
+  "lastUpdate": 1795902465866,
   "repoUrl": "https://github.com/Chris-Wolfgang/ETL-FixedWidth",
   "entries": {
     "BenchmarkDotNet": [
@@ -14448,6 +14448,222 @@ window.BENCHMARK_DATA = {
             "value": 260125918,
             "unit": "ns",
             "range": "± 735540.3320982814"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com",
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4d01cc7dba44915af9071731e643f198ad464f1",
+          "message": "docs: drop TFM-varying DateOnly/TimeOnly crefs in FixedWidthConverter (#753)\n\nT:System.DateOnly / T:System.TimeOnly do not resolve on net462,\nnetstandard2.0 and netstandard2.1, which InspectCode reports as\nCS1574 (alerts #1542-#1545). Name the types in <c> text instead.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-28T16:41:26-05:00",
+          "tree_id": "f3a9cc0303c2be85ae05ef444b41a473f5bde9f4",
+          "url": "https://github.com/Chris-Wolfgang/ETL-FixedWidth/commit/a4d01cc7dba44915af9071731e643f198ad464f1"
+        },
+        "date": 1795902462758,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.DateTimeBenchmarks.Extract_Memory(RecordCount: 10000)",
+            "value": 2690521.6888020835,
+            "unit": "ns",
+            "range": "± 13748.751558278853"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.DateTimeBenchmarks.Load_Memory(RecordCount: 10000)",
+            "value": 2269800.6197916665,
+            "unit": "ns",
+            "range": "± 25288.728138299157"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 1000)",
+            "value": 207484.30379231772,
+            "unit": "ns",
+            "range": "± 184.50526026240237"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 1000)",
+            "value": 292016.4637858073,
+            "unit": "ns",
+            "range": "± 930.5594336494007"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 1000)",
+            "value": 221914.72310384116,
+            "unit": "ns",
+            "range": "± 726.1364395349533"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 1000)",
+            "value": 269313.3291015625,
+            "unit": "ns",
+            "range": "± 7570.50443320993"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 10000)",
+            "value": 2105174.5559895835,
+            "unit": "ns",
+            "range": "± 1828.2246744592735"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 10000)",
+            "value": 2187429.8346354165,
+            "unit": "ns",
+            "range": "± 14947.008797529643"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 10000)",
+            "value": 2323330.5755208335,
+            "unit": "ns",
+            "range": "± 6408.808385982764"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 10000)",
+            "value": 2226040.3424479165,
+            "unit": "ns",
+            "range": "± 15581.941343879555"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 100000)",
+            "value": 21443751.072916668,
+            "unit": "ns",
+            "range": "± 50793.85367314707"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 100000)",
+            "value": 21549686.71875,
+            "unit": "ns",
+            "range": "± 34515.63443618307"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 100000)",
+            "value": 24370915.90625,
+            "unit": "ns",
+            "range": "± 6207.301801686991"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 100000)",
+            "value": 23318434.322916668,
+            "unit": "ns",
+            "range": "± 79183.67719790712"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 1000)",
+            "value": 170781.2449544271,
+            "unit": "ns",
+            "range": "± 509.19278591657263"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 1000)",
+            "value": 241077.18815104166,
+            "unit": "ns",
+            "range": "± 749.1818305107718"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 1000)",
+            "value": 261314.5955403646,
+            "unit": "ns",
+            "range": "± 48.86393160830278"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 1000)",
+            "value": 332361.8395182292,
+            "unit": "ns",
+            "range": "± 1215.0262439256376"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 10000)",
+            "value": 2282750.7877604165,
+            "unit": "ns",
+            "range": "± 2753.948202257842"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 10000)",
+            "value": 2088967.8059895833,
+            "unit": "ns",
+            "range": "± 36249.84108797257"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 10000)",
+            "value": 2567077.1236979165,
+            "unit": "ns",
+            "range": "± 28078.377352646905"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 10000)",
+            "value": 2245517.3268229165,
+            "unit": "ns",
+            "range": "± 24403.75445954091"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 100000)",
+            "value": 23223171.1875,
+            "unit": "ns",
+            "range": "± 355456.43985151686"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 100000)",
+            "value": 22663793.59375,
+            "unit": "ns",
+            "range": "± 634120.2107853418"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 100000)",
+            "value": 27053272.510416668,
+            "unit": "ns",
+            "range": "± 677794.6810131783"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 100000)",
+            "value": 18108564.447916668,
+            "unit": "ns",
+            "range": "± 109896.73443459999"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 0)",
+            "value": 279554.97184244794,
+            "unit": "ns",
+            "range": "± 25341.08459850276"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1)",
+            "value": 314162.3717447917,
+            "unit": "ns",
+            "range": "± 4744.2365041554385"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1000)",
+            "value": 607859.6754557291,
+            "unit": "ns",
+            "range": "± 10821.004267219265"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 10000)",
+            "value": 2428678.6888020835,
+            "unit": "ns",
+            "range": "± 77929.48351909319"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 100000)",
+            "value": 24877670.21875,
+            "unit": "ns",
+            "range": "± 138123.9365749045"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1000000)",
+            "value": 222628446.88888887,
+            "unit": "ns",
+            "range": "± 648079.6291573365"
           }
         ]
       }
