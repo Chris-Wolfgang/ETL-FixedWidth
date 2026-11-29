@@ -265,6 +265,68 @@ public sealed class FixedWidthBinaryLoaderTests
 
 
 
+    [Fact]
+    public async Task LoadAsync_when_SkipItemCount_is_set_reports_the_input_position_of_a_failing_record()
+    {
+        var contexts = new List<Wolfgang.Etl.Abstractions.ItemErrorContext>();
+        var records = new[]
+        {
+            new ShortCounter { Id = "A001", Count = 1, Amount = 1m },
+            new ShortCounter { Id = "A002", Count = 2, Amount = 1m },
+            new ShortCounter { Id = "A003", Count = 100_000, Amount = 1m },   // does not fit 2 signed bytes
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<ShortCounter>
+        (
+            ms,
+            new FixedWidthBinaryLoaderOptions
+            {
+                SkipItemCount = 2,
+                ErrorPolicy = context =>
+                {
+                    contexts.Add(context);
+                    return Wolfgang.Etl.Abstractions.ItemErrorAction.Skip;
+                },
+            }
+        );
+
+        await loader.LoadAsync(ToAsync(records), CancellationToken.None);
+
+        var context = Assert.Single(contexts);
+        Assert.Equal(3L, context.ItemNumber);
+        var ex = Assert.IsType<Exceptions.FieldConversionException>(context.Exception);
+        Assert.Equal(3L, ex.LineNumber);
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_when_an_earlier_record_was_error_skipped_reports_the_input_position_of_a_null_record()
+    {
+        var records = new[]
+        {
+            new ShortCounter { Id = "A001", Count = 1, Amount = 1m },
+            new ShortCounter { Id = "A002", Count = 100_000, Amount = 1m },   // error-skipped
+            null!,
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<ShortCounter>
+        (
+            ms,
+            new FixedWidthBinaryLoaderOptions
+            {
+                ErrorPolicy = _ => Wolfgang.Etl.Abstractions.ItemErrorAction.Skip,
+            }
+        );
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await loader.LoadAsync(ToAsync(records), CancellationToken.None));
+
+        Assert.Contains("at item 3.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+
     [ExcludeFromCodeCoverage]
     public sealed class TextAsInteger
     {
