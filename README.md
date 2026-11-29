@@ -404,6 +404,30 @@ Every source and sink has **path**, `Stream`, and `TextReader`/`TextWriter` over
 
 See the [PipelineExtensions](examples/PipelineExtensions) example for a complete, runnable walk-through.
 
+### Error policy
+
+Every stage also takes the per-item `ErrorPolicy` option from Wolfgang.Etl.Abstractions (`Func<ItemErrorContext, ItemErrorAction>`, set on the stage's options record). It decides what happens to one item that fails: `ItemErrorAction.Abort` (the default) rethrows the exception and stops the run; `ItemErrorAction.Skip` writes or yields nothing for that item, counts it in `CurrentErrorItemCount` and carries on. `ItemErrorContext.ItemNumber` is the item's 1-based position in the input.
+
+```csharp
+var options = new FixedWidthLoaderOptions
+{
+    ErrorPolicy = context =>
+    {
+        Console.WriteLine($"Skipping item {context.ItemNumber}: {context.Exception.Message}");
+        return ItemErrorAction.Skip;
+    },
+};
+```
+
+What reaches the policy differs by stage:
+
+| Stage | Failures routed through `ErrorPolicy` |
+|---|---|
+| `FixedWidthExtractor`, `FixedWidthMultiRecordExtractor` | Lines that fail to parse, but only while `MalformedLineHandling` is `ThrowException` (the default). `Skip` skips the line without consulting the policy, and `ReturnDefault` yields a substitute record, so the policy never sees it. `OnError` is told about every failure either way. |
+| `FixedWidthLoader`, `FixedWidthTransformer` | Any exception thrown for one record (for example a `FieldOverflowException` from a value wider than its field), except cancellation. |
+| `FixedWidthBinaryExtractor` | `FieldConversionException` (a field that fails to decode). |
+| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field). |
+
 ### Metrics and observability
 
 The extractor and loader can emit standard [`System.Diagnostics.Metrics`](https://learn.microsoft.com/dotnet/core/diagnostics/metrics) instruments from the meter **`Wolfgang.Etl.FixedWidth`**, so throughput and error rates flow to OpenTelemetry, Prometheus, Grafana, Application Insights, or any `MeterListener`. Metrics are **zero-config**: they activate automatically when a listener subscribes to the `Wolfgang.Etl.FixedWidth` meter — there's no flag to set. When nothing is listening, the extract/load loop (sampling once per operation) runs **no** metric code at all, so telemetry adds zero overhead for callers that don't use it.
@@ -443,6 +467,7 @@ See the [Metrics](examples/Metrics) example for a runnable `MeterListener` walk-
 | **Pagination** | `SkipItemCount` and `MaximumItemCount` for skipping and limiting records |
 | **Blank line handling** | `BlankLineHandling` — `ThrowException`, `Skip`, or `ReturnDefault` |
 | **Malformed line handling** | `MalformedLineHandling` — `ThrowException`, `Skip`, or `ReturnDefault` |
+| **Per-item error policy** | `ErrorPolicy` — `Abort` or `Skip` one failing item, in every stage (see [Error policy](#error-policy)) |
 | **Line filtering** | `LineFilter` delegate for custom line-level control (`Process`, `Skip`, `Stop`) |
 | **Progress reporting** | Timer-based `IProgress<T>` reporting via `FixedWidthReport` (includes `CurrentLineNumber`) |
 | **Checkpoint / resume** | `TrackByteOffset` + `CurrentByteOffset` / `StartByteOffset` — persist a byte-offset checkpoint per record and resume a crashed run without re-reading the file |
@@ -470,7 +495,7 @@ The [examples/](examples/) folder contains 16 runnable console projects demonstr
 | [RoundTrip](examples/RoundTrip) | Extract, transform, and reload records end-to-end |
 | [CustomParsersConverters](examples/CustomParsersConverters) | Custom `ValueParser` and `ValueConverter` delegates |
 | [ProgressReporting](examples/ProgressReporting) | Timer-based `IProgress<FixedWidthReport>` callbacks |
-| [ErrorHandling](examples/ErrorHandling) | `BlankLineHandling`, `MalformedLineHandling`, and `LineFilter` |
+| [ErrorHandling](examples/ErrorHandling) | `BlankLineHandling`, `MalformedLineHandling`, `ErrorPolicy`, and `LineFilter` |
 | [FieldDelimiter](examples/FieldDelimiter) | Delimited output (e.g. `" \| "`) for human-readable tables |
 | [SkipAndMax](examples/SkipAndMax) | `SkipItemCount` and `MaximumItemCount` for pagination |
 | [HeadersAndSeparators](examples/HeadersAndSeparators) | `WriteHeader`, `HasHeader`, and `FieldSeparator` |

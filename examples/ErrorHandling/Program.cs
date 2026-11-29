@@ -28,6 +28,11 @@
 //   - Skip           — silently skips bad lines, increments CurrentSkippedItemCount
 //   - ReturnDefault  — yields a default-constructed record for bad lines
 //
+// ErrorPolicy (from Wolfgang.Etl.Abstractions, on every stage's options):
+//   - consulted for a bad line while MalformedLineHandling is ThrowException
+//   - ItemErrorAction.Abort (default) stops the run; Skip counts the line in
+//     CurrentErrorItemCount and continues
+//
 // BlankLineHandling controls what happens with completely empty lines:
 //   - ThrowException (default) — throws LineTooShortException
 //   - Skip           — silently skips blank lines (invisible to all counting)
@@ -38,6 +43,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using Wolfgang.Etl.Abstractions;
 using Wolfgang.Etl.FixedWidth;
 using Wolfgang.Etl.FixedWidth.Attributes;
 using Wolfgang.Etl.FixedWidth.Enums;
@@ -117,6 +123,9 @@ public static class Program
         Console.WriteLine();
 
         await DefaultOnError();
+        Console.WriteLine();
+
+        await SkipWithErrorPolicy();
     }
 
 
@@ -295,5 +304,44 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine($"  Total extracted:  {extractor.CurrentItemCount}");
         Console.WriteLine($"  Total lines read: {extractor.CurrentLineNumber}");
+    }
+
+
+
+    // =====================================================================
+    // Scenario 4: ErrorPolicy
+    // =====================================================================
+    // With MalformedLineHandling left at ThrowException, a bad line goes to
+    // the per-item ErrorPolicy. This policy logs the line's position and the
+    // failure, then returns Skip, so the run continues and the line is
+    // counted in CurrentErrorItemCount. Use it when you want to decide per
+    // failure (for example skip conversion errors but abort on others).
+    // =====================================================================
+    private static async Task SkipWithErrorPolicy()
+    {
+        Console.WriteLine("=== Scenario 4: ErrorPolicy returns Skip ===");
+
+        var reader = new StringReader(BuildSampleData());
+        var extractorOptions = new FixedWidthExtractorOptions<ProductRecord>
+        {
+            MalformedLineHandling = MalformedLineHandling.ThrowException,
+            BlankLineHandling = BlankLineHandling.Skip,
+            ErrorPolicy = context =>
+            {
+                Console.WriteLine($"  Skipping line {context.ItemNumber}: {context.Exception.GetType().Name}");
+                return ItemErrorAction.Skip;
+            },
+        };
+
+        var extractor = new FixedWidthExtractor<ProductRecord>(reader, extractorOptions);
+
+        await foreach (var record in extractor.ExtractAsync())
+        {
+            Console.WriteLine($"  Extracted: Code={record.Code}, Price={record.Price}, Name={record.Name}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"  Total extracted: {extractor.CurrentItemCount}");
+        Console.WriteLine($"  Error-skipped:   {extractor.CurrentErrorItemCount}");
     }
 }
