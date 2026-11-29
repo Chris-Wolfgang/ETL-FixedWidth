@@ -229,6 +229,42 @@ public sealed class FixedWidthBinaryLoaderTests
 
 
 
+    [Fact]
+    public async Task LoadAsync_when_ErrorPolicy_returns_Skip_skips_a_record_whose_text_is_longer_than_its_field()
+    {
+        var contexts = new List<Wolfgang.Etl.Abstractions.ItemErrorContext>();
+        var records = new[]
+        {
+            new ShortCounter { Id = "A001", Count = 1, Amount = 1m },
+            new ShortCounter { Id = "TOO-LONG", Count = 2, Amount = 1m },   // longer than the 4-byte Id field
+            new ShortCounter { Id = "A003", Count = 3, Amount = 1m },
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<ShortCounter>
+        (
+            ms,
+            new FixedWidthBinaryLoaderOptions
+            {
+                ErrorPolicy = context =>
+                {
+                    contexts.Add(context);
+                    return Wolfgang.Etl.Abstractions.ItemErrorAction.Skip;
+                },
+            }
+        );
+
+        await loader.LoadAsync(ToAsync(records), CancellationToken.None);
+
+        Assert.Equal(2 * loader.RecordByteLength, ms.Length);
+        var context = Assert.Single(contexts);
+        Assert.Equal(2L, context.ItemNumber);
+        Assert.IsType<Exceptions.FieldOverflowException>(context.Exception);
+        Assert.Equal(1, loader.CurrentErrorItemCount);
+        Assert.Equal(2, loader.CurrentItemCount);
+    }
+
+
+
     [ExcludeFromCodeCoverage]
     public sealed class TextAsInteger
     {

@@ -199,8 +199,9 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
 
 
 
-    // Encodes one record into the buffer. A field that fails to encode (FieldConversionException, #686)
-    // is routed through the base per-item error policy (#681): Abort (the default ErrorPolicy) rethrows,
+    // Encodes one record into the buffer. A field that fails to encode (FieldConversionException, #686,
+    // or a FieldOverflowException from a Text value longer than its field, #755) is routed through the
+    // base per-item error policy (#681): Abort (the default ErrorPolicy) rethrows,
     // and Skip counts the record in CurrentErrorItemCount and returns false so nothing is written for it.
     // The record number still advances on a skip, so later errors name the record's position in the input.
     private bool TryEncodeRecord(TRecord item, byte[] buffer)
@@ -215,7 +216,7 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
 
             return true;
         }
-        catch (FieldConversionException ex)
+        catch (Exception ex) when (ex is FieldConversionException || ex is FieldOverflowException)
         {
             var itemNumber = Interlocked.Increment(ref _currentRecordNumber);
             if (HandleItemError(new ItemErrorContext(itemNumber, ex)) == ItemErrorAction.Abort)
