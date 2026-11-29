@@ -286,6 +286,30 @@ await EtlPipeline
 
 Every source and sink has **path**, `Stream`, and `TextReader`/`TextWriter` overloads (plus an existing-`FixedWidthExtractor<T>` overload). Path factories own the file stream they open and dispose it when the run finishes, on success or failure; caller-supplied streams, readers, and writers are left open. See the [PipelineExtensions example](examples.md#pipelineextensions) for a runnable walk-through.
 
+### Error policy
+
+Every stage also takes the per-item `ErrorPolicy` option from Wolfgang.Etl.Abstractions (`Func<ItemErrorContext, ItemErrorAction>`, set on the stage's options record). It decides what happens to one item that fails: `ItemErrorAction.Abort` (the default) rethrows the exception and stops the run; `ItemErrorAction.Skip` writes or yields nothing for that item, counts it in `CurrentErrorItemCount` and carries on. `ItemErrorContext.ItemNumber` is the item's 1-based position in the input.
+
+```csharp
+var options = new FixedWidthLoaderOptions
+{
+    ErrorPolicy = context =>
+    {
+        Console.WriteLine($"Skipping item {context.ItemNumber}: {context.Exception.Message}");
+        return ItemErrorAction.Skip;
+    },
+};
+```
+
+What reaches the policy differs by stage:
+
+| Stage | Failures routed through `ErrorPolicy` |
+|---|---|
+| `FixedWidthExtractor`, `FixedWidthMultiRecordExtractor` | Lines that fail to parse, but only while `MalformedLineHandling` is `ThrowException` (the default). `Skip` skips the line without consulting the policy, and `ReturnDefault` yields a substitute record, so the policy never sees it. `OnError` is told about every failure either way. |
+| `FixedWidthLoader`, `FixedWidthTransformer` | Any exception thrown for one record (for example a `FieldOverflowException` from a value wider than its field), except cancellation. |
+| `FixedWidthBinaryExtractor` | `FieldConversionException` (a field that fails to decode). |
+| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field). |
+
 ### Metrics and observability
 
 The extractor and loader can emit `System.Diagnostics.Metrics` instruments from the meter `Wolfgang.Etl.FixedWidth` — counters (`items.extracted`, `items.loaded`, `items.skipped`, `lines.read`) and a duration histogram (`operation.duration`), each tagged with `etl.operation` and `etl.record_type`. Metrics are **zero-config**: they activate automatically when a listener subscribes to the meter — there is no flag to set — so the telemetry flows to Prometheus, Grafana, Application Insights, and so on:
