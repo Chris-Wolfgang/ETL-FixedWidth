@@ -328,6 +328,80 @@ public sealed class FixedWidthBinaryLoaderTests
 
 
     [ExcludeFromCodeCoverage]
+    public sealed class FractionalBinary
+    {
+        [FixedWidthBinaryField(0, 4, BinaryFieldType.Binary)]
+        public decimal SignedDecimal { get; set; }
+
+        [FixedWidthBinaryField(1, 4, BinaryFieldType.Binary, Signed = false)]
+        public double UnsignedDouble { get; set; }
+
+        [FixedWidthBinaryField(2, 4, BinaryFieldType.Binary)]
+        public float SignedFloat { get; set; }
+    }
+
+
+
+    [Theory]
+    [InlineData(1.5, 2.0, 3.0, nameof(FractionalBinary.SignedDecimal))]
+    [InlineData(2.0, 2.7, 3.0, nameof(FractionalBinary.UnsignedDouble))]
+    [InlineData(2.0, 2.0, 3.25, nameof(FractionalBinary.SignedFloat))]
+    public async Task LoadAsync_when_a_binary_integer_field_value_has_a_fraction_throws_FieldConversionException
+    (
+        double signedDecimal,
+        double unsignedDouble,
+        double signedFloat,
+        string expectedField
+    )
+    {
+        var records = new[]
+        {
+            new FractionalBinary
+            {
+                SignedDecimal = (decimal)signedDecimal,
+                UnsignedDouble = unsignedDouble,
+                SignedFloat = (float)signedFloat,
+            },
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<FractionalBinary>(ms, options: null);
+
+        var ex = await Assert.ThrowsAsync<Exceptions.FieldConversionException>(async () =>
+            await loader.LoadAsync(ToAsync(records), CancellationToken.None));
+
+        Assert.IsType<OverflowException>(ex.InnerException);
+        Assert.Equal(expectedField, ex.FieldName);
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_when_binary_integer_field_values_are_whole_numbers_round_trips_them()
+    {
+        var records = new[] { new FractionalBinary { SignedDecimal = -12m, UnsignedDouble = 7d, SignedFloat = 3f } };
+        using var ms = new MemoryStream();
+        using (var loader = new FixedWidthBinaryLoader<FractionalBinary>(ms, options: null))
+        {
+            await loader.LoadAsync(ToAsync(records), CancellationToken.None);
+        }
+
+        ms.Position = 0;
+        using var extractor = new FixedWidthBinaryExtractor<FractionalBinary>(ms, options: null);
+        var read = new List<FractionalBinary>();
+        await foreach (var record in extractor.ExtractAsync(CancellationToken.None))
+        {
+            read.Add(record);
+        }
+
+        var only = Assert.Single(read);
+        Assert.Equal(-12m, only.SignedDecimal);
+        Assert.Equal(7d, only.UnsignedDouble);
+        Assert.Equal(3f, only.SignedFloat);
+    }
+
+
+
+    [ExcludeFromCodeCoverage]
     public sealed class TextAsInteger
     {
         [FixedWidthBinaryField(0, 4, BinaryFieldType.Binary)]
