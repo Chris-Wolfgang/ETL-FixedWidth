@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795358196092,
+  "lastUpdate": 1795934078985,
   "repoUrl": "https://github.com/Chris-Wolfgang/ETL-FixedWidth",
   "entries": {
     "Mutation score": [
@@ -188,6 +188,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
             "value": 74.78,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "a4d01cc7dba44915af9071731e643f198ad464f1",
+          "message": "docs: drop TFM-varying DateOnly/TimeOnly crefs in FixedWidthConverter (#753)\n\nT:System.DateOnly / T:System.TimeOnly do not resolve on net462,\nnetstandard2.0 and netstandard2.1, which InspectCode reports as\nCS1574 (alerts #1542-#1545). Name the types in <c> text instead.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-28T21:41:26Z",
+          "url": "https://github.com/Chris-Wolfgang/ETL-FixedWidth/commit/a4d01cc7dba44915af9071731e643f198ad464f1"
+        },
+        "date": 1795934071700,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
+            "value": 75.21,
             "unit": "%"
           }
         ]
