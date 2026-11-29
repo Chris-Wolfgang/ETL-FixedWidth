@@ -173,8 +173,10 @@ internal sealed class BinaryFieldDescriptor
         var isFractional = value switch
         {
             decimal d => d != decimal.Truncate(d),
-            double dbl => dbl != Math.Truncate(dbl),
-            float f => (double)f != Math.Truncate((double)f),
+            // Ordered comparisons rather than == / != (S1244): a NaN or infinity compares false here and
+            // is left to Convert, which throws OverflowException for it.
+            double dbl => Math.Truncate(dbl) < dbl || Math.Truncate(dbl) > dbl,
+            float f => Math.Truncate(f) < f || Math.Truncate(f) > f,
             _ => false,
         };
 
