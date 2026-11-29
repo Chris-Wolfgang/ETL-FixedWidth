@@ -203,7 +203,8 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
     // or a FieldOverflowException from a Text value longer than its field, #755) is routed through the
     // base per-item error policy (#681): Abort (the default ErrorPolicy) rethrows,
     // and Skip counts the record in CurrentErrorItemCount and returns false so nothing is written for it.
-    // The record number still advances on a skip, so later errors name the record's position in the input.
+    // Errors name the record's 1-based position in the input (InputPosition), counting records skipped
+    // by SkipItemCount and by the error policy as well as written ones (#757).
     private bool TryEncodeRecord(TRecord item, byte[] buffer)
     {
         Array.Clear(buffer, 0, buffer.Length);
@@ -218,7 +219,8 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
         }
         catch (Exception ex) when (ex is FieldConversionException || ex is FieldOverflowException)
         {
-            var itemNumber = Interlocked.Increment(ref _currentRecordNumber);
+            var itemNumber = InputPosition;
+            Interlocked.Increment(ref _currentRecordNumber);
             if (HandleItemError(new ItemErrorContext(itemNumber, ex)) == ItemErrorAction.Abort)
             {
                 throw;
@@ -231,7 +233,7 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
 
 
     // A codec failure is rethrown as a FieldConversionException naming the record, byte offset and
-    // property (#686). The record number is the 1-based position of the record being written.
+    // property (#686). The record number is the 1-based position of the record in the input (#757).
     private void EncodeField(BinaryFieldDescriptor descriptor, TRecord item, byte[] buffer)
     {
         try
@@ -240,9 +242,15 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
         }
         catch (Exception ex) when (BinaryFieldDescriptor.IsCodecFailure(ex))
         {
-            throw descriptor.CreateEncodeError(Interlocked.Read(ref _currentRecordNumber) + 1, item, ex);
+            throw descriptor.CreateEncodeError(InputPosition, item, ex);
         }
     }
+
+
+
+    // The 1-based position in the input of the record being processed: written, SkipItemCount-skipped
+    // and error-skipped records all count, as in FixedWidthLoader and FixedWidthTransformer (#757).
+    private long InputPosition => CurrentSkippedItemCount + CurrentItemCount + CurrentErrorItemCount + 1;
 
 
 
@@ -250,7 +258,7 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
     {
         var ex = new InvalidOperationException
         (
-            $"A null record was encountered at item {CurrentItemCount + CurrentSkippedItemCount + 1}. " +
+            $"A null record was encountered at item {InputPosition}. " +
             "The loader writes what it is given — null records are not permitted."
         );
 
@@ -258,7 +266,7 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
         (
             ex,
             "Null record encountered at item {ItemPosition}",
-            CurrentItemCount + CurrentSkippedItemCount + 1
+            InputPosition
         );
 
         return ex;
