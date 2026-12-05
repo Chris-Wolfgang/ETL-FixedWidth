@@ -346,6 +346,11 @@ public sealed class FixedWidthBinaryLoaderTests
     [InlineData(1.5, 2.0, 3.0, nameof(FractionalBinary.SignedDecimal))]
     [InlineData(2.0, 2.7, 3.0, nameof(FractionalBinary.UnsignedDouble))]
     [InlineData(2.0, 2.0, 3.25, nameof(FractionalBinary.SignedFloat))]
+    [InlineData(2.0, 2.0, -3.25, nameof(FractionalBinary.SignedFloat))]
+    [InlineData(-1.5, 2.0, 3.0, nameof(FractionalBinary.SignedDecimal))]
+    [InlineData(2.0, double.NaN, 3.0, nameof(FractionalBinary.UnsignedDouble))]
+    [InlineData(2.0, 2.0, double.PositiveInfinity, nameof(FractionalBinary.SignedFloat))]
+    [InlineData(2.0, 2.0, double.NegativeInfinity, nameof(FractionalBinary.SignedFloat))]
     public async Task LoadAsync_when_a_binary_integer_field_value_has_a_fraction_throws_FieldConversionException
     (
         double signedDecimal,
