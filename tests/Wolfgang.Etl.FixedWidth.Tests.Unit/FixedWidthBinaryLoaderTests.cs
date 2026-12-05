@@ -346,6 +346,9 @@ public sealed class FixedWidthBinaryLoaderTests
     [InlineData(1.5, 2.0, 3.0, nameof(FractionalBinary.SignedDecimal))]
     [InlineData(2.0, 2.7, 3.0, nameof(FractionalBinary.UnsignedDouble))]
     [InlineData(2.0, 2.0, 3.25, nameof(FractionalBinary.SignedFloat))]
+    [InlineData(2.0, 2.0, -3.25, nameof(FractionalBinary.SignedFloat))]
+    [InlineData(-1.5, 2.0, 3.0, nameof(FractionalBinary.SignedDecimal))]
+    [InlineData(2.0, double.NaN, 3.0, nameof(FractionalBinary.UnsignedDouble))]
     public async Task LoadAsync_when_a_binary_integer_field_value_has_a_fraction_throws_FieldConversionException
     (
         double signedDecimal,
@@ -371,6 +374,38 @@ public sealed class FixedWidthBinaryLoaderTests
 
         Assert.IsType<OverflowException>(ex.InnerException);
         Assert.Equal(expectedField, ex.FieldName);
+    }
+
+
+
+    // Infinity is passed as a flag, not as InlineData, because the test display name renders
+    // double.PositiveInfinity as "Infinity" on Linux and as "∞" on Windows and macOS, which breaks the
+    // Cross-Platform Differential outcome diff.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadAsync_when_a_binary_integer_field_value_is_infinite_throws_FieldConversionException
+    (
+        bool negative
+    )
+    {
+        var records = new[]
+        {
+            new FractionalBinary
+            {
+                SignedDecimal = 2m,
+                UnsignedDouble = 2d,
+                SignedFloat = negative ? float.NegativeInfinity : float.PositiveInfinity,
+            },
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<FractionalBinary>(ms, options: null);
+
+        var ex = await Assert.ThrowsAsync<Exceptions.FieldConversionException>(async () =>
+            await loader.LoadAsync(ToAsync(records), CancellationToken.None));
+
+        Assert.IsType<OverflowException>(ex.InnerException);
+        Assert.Equal(nameof(FractionalBinary.SignedFloat), ex.FieldName);
     }
 
 

@@ -160,9 +160,6 @@ internal sealed class BinaryFieldDescriptor
         }
     }
 
-    // True for the failures the codecs (PackedDecimal, BinaryInteger, FixedWidthConverter, Convert.ToXxx)
-    // raise for bad data or an unrepresentable value. Layout and encoding errors (InvalidOperationException,
-    // FieldOverflowException) are not wrapped.
     // A Binary field holds an integer. Convert.ToInt64/ToUInt64 would round a fractional decimal,
     // double or float to the nearest integer (midpoints to even) and store a different value without
     // any error, so a fraction is rejected instead, as PackedDecimal.Encode rejects digits beyond its
@@ -173,10 +170,12 @@ internal sealed class BinaryFieldDescriptor
         var isFractional = value switch
         {
             decimal d => d != decimal.Truncate(d),
-            // Ordered comparisons rather than == / != (S1244): a NaN or infinity compares false here and
-            // is left to Convert, which throws OverflowException for it.
-            double dbl => Math.Truncate(dbl) < dbl || Math.Truncate(dbl) > dbl,
-            float f => Math.Truncate(f) < f || Math.Truncate(f) > f,
+            // One ordered comparison of the fractional part's magnitude rather than == / != or the
+            // equivalent a < b || a > b (both are S1244). For NaN or an infinity, value - Truncate(value)
+            // is NaN, which compares false here, so the value is left to Convert, which throws
+            // OverflowException for it.
+            double dbl => Math.Abs(dbl - Math.Truncate(dbl)) > 0,
+            float f => Math.Abs(f - Math.Truncate(f)) > 0,
             _ => false,
         };
 
@@ -191,6 +190,9 @@ internal sealed class BinaryFieldDescriptor
 
 
 
+    // True for the failures the codecs (PackedDecimal, BinaryInteger, FixedWidthConverter, Convert.ToXxx)
+    // raise for bad data or an unrepresentable value. Layout and encoding errors (InvalidOperationException,
+    // FieldOverflowException) are not wrapped.
     internal static bool IsCodecFailure(Exception ex)
         => ex is FormatException || ex is OverflowException || ex is ArgumentException;
 
