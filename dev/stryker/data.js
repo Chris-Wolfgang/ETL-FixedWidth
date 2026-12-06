@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795934078985,
+  "lastUpdate": 1796539094002,
   "repoUrl": "https://github.com/Chris-Wolfgang/ETL-FixedWidth",
   "entries": {
     "Mutation score": [
@@ -215,6 +215,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
             "value": 75.21,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "891fdfef649e6198d32c2e37b0751314b39d568e",
+          "message": "fix: clear S1244 in the binary integer fraction check (#764, #765) (#769)\n\n* fix: clear S1244 in the binary integer fraction check (#764, #765)\n\nReplace the a < b || a > b comparisons for double/float with one ordered\ncomparison of the fractional part's magnitude. NaN and infinities still\ncompare false and are left to Convert, which throws OverflowException.\nMove the IsCodecFailure comment back above IsCodecFailure. Add theory\ncases for negative fractions, NaN and both infinities.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* test: pass infinity as a flag so test names match across platforms\n\nThe Cross-Platform Differential job diffs test display names across OSes.\ndouble.PositiveInfinity in InlineData renders as \"Infinity\" on Linux and as\nthe infinity sign on Windows and macOS, so the outcome lists diverged. Move\nthe two infinity cases into their own theory with a bool parameter.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T17:25:32Z",
+          "url": "https://github.com/Chris-Wolfgang/ETL-FixedWidth/commit/891fdfef649e6198d32c2e37b0751314b39d568e"
+        },
+        "date": 1796539085297,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
+            "value": 75.68,
             "unit": "%"
           }
         ]
