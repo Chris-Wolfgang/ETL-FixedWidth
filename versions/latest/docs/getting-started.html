@@ -16,17 +16,23 @@
       <meta name="docfx:rel" content="../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.14.0/docfx_project/docs/getting-started.md/#L1">
+      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/getting-started.md/#L1">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -292,6 +298,44 @@ await EtlPipeline
     .RunAsync();
 </code></pre>
 <p>Every source and sink has <strong>path</strong>, <code>Stream</code>, and <code>TextReader</code>/<code>TextWriter</code> overloads (plus an existing-<code>FixedWidthExtractor&lt;T&gt;</code> overload). Path factories own the file stream they open and dispose it when the run finishes, on success or failure; caller-supplied streams, readers, and writers are left open. See the <a href="examples.html#pipelineextensions">PipelineExtensions example</a> for a runnable walk-through.</p>
+<h3 id="error-policy">Error policy</h3>
+<p>Every stage also takes the per-item <code>ErrorPolicy</code> option from Wolfgang.Etl.Abstractions (<code>Func&lt;ItemErrorContext, ItemErrorAction&gt;</code>, set on the stage's options record). It decides what happens to one item that fails: <code>ItemErrorAction.Abort</code> (the default) rethrows the exception and stops the run; <code>ItemErrorAction.Skip</code> writes or yields nothing for that item, counts it in <code>CurrentErrorItemCount</code> and carries on. <code>ItemErrorContext.ItemNumber</code> is the item's 1-based position in the input.</p>
+<pre><code class="lang-csharp">var options = new FixedWidthLoaderOptions
+{
+    ErrorPolicy = context =&gt;
+    {
+        Console.WriteLine($&quot;Skipping item {context.ItemNumber}: {context.Exception.Message}&quot;);
+        return ItemErrorAction.Skip;
+    },
+};
+</code></pre>
+<p>What reaches the policy differs by stage:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Failures routed through <code>ErrorPolicy</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FixedWidthExtractor</code>, <code>FixedWidthMultiRecordExtractor</code></td>
+<td>Lines that fail to parse, but only while <code>MalformedLineHandling</code> is <code>ThrowException</code> (the default). <code>Skip</code> skips the line without consulting the policy, and <code>ReturnDefault</code> yields a substitute record, so the policy never sees it. <code>OnError</code> is told about every failure either way.</td>
+</tr>
+<tr>
+<td><code>FixedWidthLoader</code>, <code>FixedWidthTransformer</code></td>
+<td>Any exception thrown for one record (for example a <code>FieldOverflowException</code> from a value wider than its field), except cancellation.</td>
+</tr>
+<tr>
+<td><code>FixedWidthBinaryExtractor</code></td>
+<td><code>FieldConversionException</code> (a field that fails to decode).</td>
+</tr>
+<tr>
+<td><code>FixedWidthBinaryLoader</code></td>
+<td><code>FieldConversionException</code> (a field that fails to encode) and <code>FieldOverflowException</code> (a text value longer than its field).</td>
+</tr>
+</tbody>
+</table>
 <h3 id="metrics-and-observability">Metrics and observability</h3>
 <p>The extractor and loader can emit <code>System.Diagnostics.Metrics</code> instruments from the meter <code>Wolfgang.Etl.FixedWidth</code> — counters (<code>items.extracted</code>, <code>items.loaded</code>, <code>items.skipped</code>, <code>lines.read</code>) and a duration histogram (<code>operation.duration</code>), each tagged with <code>etl.operation</code> and <code>etl.record_type</code>. Metrics are <strong>zero-config</strong>: they activate automatically when a listener subscribes to the meter — there is no flag to set — so the telemetry flows to Prometheus, Grafana, Application Insights, and so on:</p>
 <pre><code class="lang-csharp">builder.Services.AddOpenTelemetry()
@@ -319,7 +363,7 @@ await EtlPipeline
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.14.0/docfx_project/docs/getting-started.md/#L1" class="edit-link">Edit this page</a>
+          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/getting-started.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>
