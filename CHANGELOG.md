@@ -20,6 +20,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 
+## [0.15.0] - 2026-12-07
+
+### Breaking changes
+
+- On .NET 6 and later, a `DateOnly` field with no `Format` is now written and read as `yyyyMMdd`, and a `TimeOnly` field as `HHmmss`, in text and binary `Text` fields. Before, they were written in the invariant culture's default pattern (`MM/dd/yyyy`, `HH:mm`) and read back through their `TypeConverter`, so a file written that way no longer reads without setting that `Format`. `HHmmss` drops fractional seconds; set a `Format` such as `HHmmssfff` to keep them. Analyzer rule `FW005` now checks those defaults against the field length, and `FW004` (no `Format`) still covers only `DateTime`, `DateTimeOffset` and `TimeSpan`. (#684)
+- Binary loaders now throw (a `FieldConversionException` wrapping an `OverflowException`) when a `PackedDecimal` value has more decimal places than the field's `Scale`, instead of silently truncating the extra digits; round the value first if truncation was intended. (#737)
+
+### Fixed
+
+- `FixedWidthBinaryExtractor` now consults `FixedWidthBinaryExtractorOptions.ErrorPolicy` when a record fails to decode: `Skip` drops that record, counts it in `CurrentErrorItemCount` and continues, while the default policy still aborts with the `FieldConversionException`. (#738)
+- `FixedWidthBinaryLoader` no longer rounds a fractional `decimal`, `double` or `float` value written to a `BinaryFieldType.Binary` field (for example `1.5m` was stored as `2`). The value is rejected with a `FieldConversionException` wrapping an `OverflowException`, which `ErrorPolicy` can skip, matching how a packed decimal with more digits than its `Scale` is rejected. (#756)
+- `FixedWidthBinaryLoader` error positions (`FieldConversionException.LineNumber`, its "Record N" message, `ItemErrorContext.ItemNumber` and the null-record message) now give the record's 1-based position in the input, counting records skipped by `SkipItemCount` and by `ErrorPolicy`, as `FixedWidthLoader` and `FixedWidthTransformer` do. They were too low by the number of skipped records. (#757)
+- `FixedWidthBinaryLoader` now consults `FixedWidthBinaryLoaderOptions.ErrorPolicy` when a record fails to encode: `Skip` writes nothing for that record, counts it in `CurrentErrorItemCount` and continues, while the default policy still aborts with the `FieldConversionException`. (#739)
+- `FixedWidthBinaryLoader` now routes a `FieldOverflowException` (a `Text` value longer than its field) through `FixedWidthBinaryLoaderOptions.ErrorPolicy`, as `FixedWidthLoader` does: `Skip` writes nothing for that record and continues, while the default policy still aborts with the same `FieldOverflowException`. (#755)
+- `FixedWidthLoader` now consults `ErrorPolicy` when a record fails to format (a value wider than its field, or an exception from the `ValueConverter`): `Skip` writes no line for that record, counts it in `CurrentErrorItemCount` and continues, while the default policy still aborts. (#740)
+- `FixedWidthTransformer` now consults `FixedWidthTransformerOptions.ErrorPolicy` when the projection throws: `Skip` drops that item, counts it in `CurrentErrorItemCount` and continues, while the default policy still aborts with the projection's exception. With this, every stage in the package honours `ErrorPolicy`. (#741)
+
+### Documentation
+
+- The XML docs for the `DateOnly`/`TimeOnly` default formats no longer reference types that do not exist on the netstandard2.0, netstandard2.1 and net462 targets. (#753)
+
+### Internal
+
+- `PackageValidationBaselineVersion` advances to 0.14.0 now that the package is on the NuGet CDN, so the next release validates its API surface against what actually shipped. (#736)
+- Rewrite the fractional-value check for `double` / `float` values in binary integer fields as a single comparison of the fractional part's magnitude (clears two S1244 analyzer alerts); behaviour is unchanged. (#764)
+
 ## [0.14.0] - 2026-11-23
 
 ### Added
@@ -870,7 +896,9 @@ changes** — the shipped library is unchanged from 0.5.0.
 [#253]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/issues/253
 [#26]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/issues/26
 [#275]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/issues/275
-[Unreleased]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Chris-Wolfgang/ETL-FixedWidth/compare/v0.10.1...v0.11.0
