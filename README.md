@@ -568,7 +568,7 @@ This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enfor
 ## 🛠️ Building from Source
 
 ### Prerequisites
-- [.NET 11.0 SDK](https://dotnet.microsoft.com/download) or later (required for the `net11.0` target framework)
+- [.NET 11.0 SDK](https://dotnet.microsoft.com/download) to build this repository (`global.json` pins 11.0.100 with `latestFeature` roll-forward). That is a build-tool requirement only: your own project can target any framework the package ships for (see *Multi-TFM support* above)
 - Optional: [PowerShell Core](https://github.com/PowerShell/PowerShell) for formatting scripts
 
 ### Build Steps

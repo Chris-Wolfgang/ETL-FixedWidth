@@ -158,7 +158,7 @@ var now = DateTimeOffset.UtcNow;
 ## Build and Test Instructions
 
 ### Prerequisites
-- .NET 11.0 SDK or later (required for the repo's net11.0 target; older SDKs cannot load the csproj)
+- .NET 11.0 SDK to build this repository (`global.json` pins 11.0.100 with `latestFeature` roll-forward). That is a build-tool requirement only: the package ships for `net462`, `net481`, `netstandard2.0`, `net5.0`, `net6.0`, `net7.0`, `net8.0`, `net10.0` and `net11.0`, and your own project can target any of them
 - PowerShell Core (optional, for formatting scripts)
 
 ### Build the Project

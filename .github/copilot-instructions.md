@@ -17,7 +17,7 @@ plus a Roslyn analyzer package (`Wolfgang.Etl.FixedWidth.Analyzers`, rules FW00x
 
 ## Build and validate
 
-Prerequisite: the .NET 10.0 SDK (older runtimes are needed only to run the matching test TFMs).
+Prerequisite: the .NET 11.0 SDK (`global.json` pins 11.0.100; a build-tool requirement only, the package itself ships for `net462` through `net11.0`). Older runtimes are needed only to run the matching test TFMs.
 
 ```bash
 dotnet restore
