@@ -4,7 +4,7 @@ This guide will help you quickly get up and running with Wolfgang.Etl.FixedWidth
 
 ## Prerequisites
 
-- .NET 10.0 SDK to follow this guide (the package also targets net462, net481, netstandard2.0, net5.0, net6.0, and net7.0 for older runtimes)
+- A project targeting any framework the package ships for: net462, net481, netstandard2.0, net5.0, net6.0, net7.0, net8.0, net10.0 or net11.0 (the .NET 11 SDK is needed only to build this repository)
 
 ## Installation
 
