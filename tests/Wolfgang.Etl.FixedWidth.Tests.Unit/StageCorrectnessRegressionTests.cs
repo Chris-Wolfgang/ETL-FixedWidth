@@ -76,13 +76,7 @@ public sealed class StageCorrectnessRegressionTests
             }
         );
 
-        var records = new List<Code>();
-        await foreach (var record in extractor.ExtractAsync())
-        {
-            records.Add(record);
-        }
-
-        Assert.Empty(records);
+        Assert.Empty(await ToListAsync(extractor.ExtractAsync()));
         Assert.True(extractor.CurrentByteOffset >= expectedStart);
     }
 
@@ -91,7 +85,7 @@ public sealed class StageCorrectnessRegressionTests
     [Fact]
     public async Task A_loader_capped_at_MaximumItemCount_pulls_exactly_that_many_items()
     {
-        var source = new CountingSource(5);
+        var source = new CountingSource();
         using var loader = new FixedWidthLoader<Code>(new StringWriter(), new FixedWidthLoaderOptions { MaximumItemCount = 2 });
 
         await loader.LoadAsync(source.ItemsAsync());
@@ -105,7 +99,7 @@ public sealed class StageCorrectnessRegressionTests
     [Fact]
     public async Task A_binary_loader_capped_at_MaximumItemCount_pulls_exactly_that_many_items()
     {
-        var source = new CountingSource(5);
+        var source = new CountingSource();
         using var loader = new FixedWidthBinaryLoader<BinaryCode>
         (
             new MemoryStream(),
@@ -122,7 +116,7 @@ public sealed class StageCorrectnessRegressionTests
     [Fact]
     public async Task A_transformer_capped_at_MaximumItemCount_pulls_exactly_that_many_items()
     {
-        var source = new CountingSource(5);
+        var source = new CountingSource();
         using var transformer = new FixedWidthTransformer<Code, Code>
         (
             static c => c,
@@ -151,13 +145,7 @@ public sealed class StageCorrectnessRegressionTests
         }
 
         using var extractor = new FixedWidthExtractor<DerivedRecord>(new StringReader(writer.ToString()));
-        var records = new List<DerivedRecord>();
-        await foreach (var record in extractor.ExtractAsync())
-        {
-            records.Add(record);
-        }
-
-        Assert.Equal(new DerivedRecord { Id = "AB", Qty = 7 }, Assert.Single(records));
+        Assert.Equal(new DerivedRecord { Id = "AB", Qty = 7 }, Assert.Single(await ToListAsync(extractor.ExtractAsync())));
     }
 
 
@@ -181,11 +169,9 @@ public sealed class StageCorrectnessRegressionTests
     [Fact]
     public void A_binary_field_on_a_DateTime_property_is_rejected_when_the_map_is_built()
     {
-        var ex = Assert.ThrowsAny<Exception>(() => new FixedWidthBinaryExtractor<BinaryDate>(new MemoryStream(new byte[4])));
-        var invalid = ex as InvalidOperationException ?? ex.InnerException as InvalidOperationException;
+        var ex = Assert.Throws<InvalidOperationException>(() => new FixedWidthBinaryExtractor<BinaryDate>(new MemoryStream(new byte[4])));
 
-        Assert.NotNull(invalid);
-        Assert.Contains("When", invalid!.Message, StringComparison.Ordinal);
+        Assert.Contains("When", ex.Message, StringComparison.Ordinal);
     }
 
 
@@ -200,13 +186,7 @@ public sealed class StageCorrectnessRegressionTests
             new FixedWidthBinaryExtractorOptions { ErrorPolicy = static _ => Wolfgang.Etl.Abstractions.ItemErrorAction.Skip }
         );
 
-        var records = new List<BinaryEnum>();
-        await foreach (var record in extractor.ExtractAsync())
-        {
-            records.Add(record);
-        }
-
-        Assert.Empty(records);
+        Assert.Empty(await ToListAsync(extractor.ExtractAsync()));
         Assert.Equal(1, extractor.CurrentErrorItemCount);
     }
 
@@ -266,6 +246,19 @@ public sealed class StageCorrectnessRegressionTests
 
 
 
+    private static async Task<List<T>> ToListAsync<T>(IAsyncEnumerable<T> source)
+    {
+        var list = new List<T>();
+        await foreach (var item in source)
+        {
+            list.Add(item);
+        }
+
+        return list;
+    }
+
+
+
     private static async IAsyncEnumerable<T> One<T>(T item)
     {
         await Task.Yield();
@@ -276,21 +269,14 @@ public sealed class StageCorrectnessRegressionTests
 
     private sealed class CountingSource
     {
-        private readonly int _count;
-
-
-
-        public CountingSource(int count) => _count = count;
-
-
-
         public int Pulled { get; private set; }
 
 
 
         public async IAsyncEnumerable<Code> ItemsAsync()
         {
-            for (var i = 0; i < _count; i++)
+            // Unbounded: a stage that ignored its cap would keep pulling, which Pulled exposes.
+            for (var i = 0; ; i++)
             {
                 await Task.Yield();
                 Pulled++;
@@ -302,7 +288,8 @@ public sealed class StageCorrectnessRegressionTests
 
         public async IAsyncEnumerable<BinaryCode> BinaryItemsAsync()
         {
-            for (var i = 0; i < _count; i++)
+            // Unbounded: a stage that ignored its cap would keep pulling, which Pulled exposes.
+            for (var i = 0; ; i++)
             {
                 await Task.Yield();
                 Pulled++;
