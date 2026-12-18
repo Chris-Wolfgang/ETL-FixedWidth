@@ -162,6 +162,8 @@ public sealed class StageCorrectnessRegressionTests
 
 
 
+#if NET5_0_OR_GREATER
+    // The generator emits its registrations under #if NET5_0_OR_GREATER (module initializers).
     [Fact]
     public void An_inherited_property_uses_the_generated_accessors_registered_for_its_base_type()
     {
@@ -172,6 +174,7 @@ public sealed class StageCorrectnessRegressionTests
         Assert.Same(getter, id.Getter);
         Assert.Same(setter, id.Setter);
     }
+#endif
 
 
 
