@@ -143,6 +143,10 @@ function Get-PrSuffix
     if ($LASTEXITCODE -ne 0 -or -not $subjects) { return '' }
     foreach ($s in @($subjects))
     {
+        # A squash subject ends with "(#<PR>)"; an earlier "#<n>" is usually the issue
+        # it fixes ("fix: ... (#12) (#34)" or "fix #12: ... (#34)"). Take the trailing
+        # PR suffix first; fall back to the first "#<n>" (merge commits) only without one.
+        if ($s -match '\(#(\d+)\)\s*$') { return " (#$($Matches[1]))" }
         if ($s -match '#(\d+)') { return " (#$($Matches[1]))" }
     }
     return ''

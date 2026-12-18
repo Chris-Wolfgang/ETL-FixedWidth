@@ -13,7 +13,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
+NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"  # DevSkim: ignore DS137138 (an XML namespace name, never fetched)
 
 
 def main(trx_dir: str, out_file: str) -> None:

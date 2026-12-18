@@ -53,6 +53,11 @@ jobs:
           set -o pipefail
           dotnet test tests/Wolfgang.Etl.FixedWidth.Tests.Fuzz/Wolfgang.Etl.FixedWidth.Tests.Fuzz.csproj \
             -c Release --logger "console;verbosity=detailed" 2>&1 | tee fuzz-output.txt
+          LOG=fuzz-output.txt
+          if grep -q "No test is available" "$LOG" || ! grep -qiE "total( tests)?:[[:space:]]*[1-9][0-9]*" "$LOG"; then
+            echo "::error::Zero tests ran - dotnet test exits 0 when nothing is discovered or the filter matches nothing."
+            exit 1
+          fi
 
       - name: Upload fuzz log
         if: always()
@@ -63,14 +68,23 @@ jobs:
           retention-days: 30
 
       - name: File issue on failure
-        if: failure()
+        # Only when the fuzz step itself failed: checkout, setup-dotnet or the log upload
+        # failing is an infrastructure problem, not a falsified property.
+        if: failure() && steps.fuzz.outcome == 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          # CsCheck prints a replayable seed in the failure output; the issue body
-          # carries the log tail so the seed can be pinned as a regression.
+          # Word the issue from what the log shows: a test failure (CsCheck prints a
+          # replayable seed in the failure output) or a run that never got that far
+          # (build error, zero tests discovered).
+          if grep -qiE 'failed:[[:space:]]*[1-9]' fuzz-output.txt 2>/dev/null; then
+            summary="The scheduled fuzz sweep falsified a property."
+          else
+            summary="The scheduled fuzz sweep failed before any property was falsified (build error, test host failure or zero tests discovered) - see the log tail."
+          fi
           {
-            echo "The scheduled fuzz sweep falsified a property."
+            echo "$summary"
             echo ""
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo ""
@@ -78,7 +92,15 @@ jobs:
             tail -c 4000 fuzz-output.txt || true
             echo '```'
           } > issue-body.txt
-          gh issue create \
-            --title "Fuzz sweep falsified a property ($(date -u +%Y-%m-%d))" \
-            --label bug \
-            --body-file issue-body.txt
+          # One open issue at a time: an unfixed failure adds a comment each week instead
+          # of a new dated duplicate.
+          existing=$(gh issue list --state open --search 'in:title "Fuzz sweep"' --json number,title \
+            --jq '[.[] | select(.title | startswith("Fuzz sweep"))][0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue-body.txt
+          else
+            gh issue create \
+              --title "Fuzz sweep failed ($(date -u +%Y-%m-%d))" \
+              --label bug \
+              --body-file issue-body.txt
+          fi

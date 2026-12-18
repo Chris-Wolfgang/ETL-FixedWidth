@@ -20,14 +20,17 @@ permissions:
   contents: read
 
 # Serialize benchmark publishes so two pushes to main close together can't race
-# on the gh-pages branch. cancel-in-progress: false — every merge represents a
-# meaningful data point, so we queue rather than discard.
+# on the gh-pages branch. cancel-in-progress: false keeps a running publish alive,
+# but GitHub holds at most ONE pending run per group and a newer one replaces it:
+# with three quick merges the middle data point is dropped. That loss is accepted.
 #
-# NOTE: docfx.yaml and release.yaml currently have no `concurrency:` block,
-# so cross-workflow serialization is only partial today. Adding the same
-# `gh-pages` group to those workflows is tracked as a fleet-wide follow-up.
+# This group is deliberately NOT the `gh-pages` group docfx.yaml and
+# build-all-versions.yaml share: a benchmark run queued behind a pending docs
+# deploy would cancel that deploy (one pending run per group). The two writers
+# touch different folders; github-action-benchmark retries its own push on a
+# rejected (non-fast-forward) push, and docfx.yaml rebases and retries its push.
 concurrency:
-  group: gh-pages
+  group: gh-pages-benchmarks
   cancel-in-progress: false
 
 jobs:
@@ -91,7 +94,7 @@ jobs:
           echo "report=benchmarks/Wolfgang.Etl.FixedWidth.Benchmarks/benchmarks-result.json" >> "$GITHUB_OUTPUT"
 
       - name: Publish chart to gh-pages
-        # Pinned to v1.22.1 commit per repo convention (third-party actions
+        # Pinned to the v1.22.2 commit per repo convention (third-party actions
         # publishing to gh-pages are pinned by SHA, not mutable tag).
         uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc  # v1.22.2
         with:
