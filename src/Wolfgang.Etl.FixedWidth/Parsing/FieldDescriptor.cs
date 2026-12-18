@@ -117,11 +117,11 @@ internal sealed class FieldDescriptor
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// The type used to key <see cref="Generated.GeneratedAccessorRegistry"/> lookups.
-    /// <see cref="MemberInfo.ReflectedType"/> is the concrete record type the property
-    /// was obtained from (the type the generator emits registrations for), which is
-    /// preferred over <see cref="MemberInfo.DeclaringType"/> so that a property declared
-    /// on a base type is still matched to the derived type's generated accessors.
+    /// The first type used to key <see cref="Generated.GeneratedAccessorRegistry"/> lookups:
+    /// <see cref="MemberInfo.ReflectedType"/>, the concrete record type the property was obtained
+    /// from. The generator registers each attributed property under the type that DECLARES it, so
+    /// a property inherited from a base type is not found here; the resolvers then try
+    /// <see cref="MemberInfo.DeclaringType"/> as the second key.
     /// </summary>
     private static Type? LookupType(PropertyInfo property)
         => property.ReflectedType ?? property.DeclaringType;
@@ -142,6 +142,15 @@ internal sealed class FieldDescriptor
             return generated;
         }
 
+        // The generator registers an inherited property under the type that declares it, so a
+        // property reached through a derived record type is found under its DeclaringType.
+        if (property.DeclaringType != null
+            && property.DeclaringType != lookupType
+            && Generated.GeneratedAccessorRegistry.TryGetGetter(property.DeclaringType, property.Name, out var inherited))
+        {
+            return inherited;
+        }
+
         return property.GetMethod != null && property.GetMethod.IsPublic
             ? CompileGetter(property)
             : null;
@@ -160,6 +169,14 @@ internal sealed class FieldDescriptor
             && Generated.GeneratedAccessorRegistry.TryGetSetter(lookupType, property.Name, out var generated))
         {
             return generated;
+        }
+
+        // See ResolveGetter: inherited properties are registered under their DeclaringType.
+        if (property.DeclaringType != null
+            && property.DeclaringType != lookupType
+            && Generated.GeneratedAccessorRegistry.TryGetSetter(property.DeclaringType, property.Name, out var inherited))
+        {
+            return inherited;
         }
 
         return CompileSetter(property);

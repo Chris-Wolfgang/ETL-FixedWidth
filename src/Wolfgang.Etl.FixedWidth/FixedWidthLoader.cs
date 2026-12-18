@@ -721,6 +721,13 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
         // pre-cancelled load reads nothing (TestKit LoaderBase cancellation contract).
         token.ThrowIfCancellationRequested();
 
+        if (items == null)
+        {
+            // LoaderBase.LoadAsync already rejects null; this guard documents the contract for the
+            // pull gate below.
+            throw new ArgumentNullException(nameof(items));
+        }
+
         var fieldMap = ResolveFieldMap();
         LogLoadingStarted(fieldMap);
 
@@ -753,7 +760,9 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             await WriteHeaderAsync(fieldMap, target).ConfigureAwait(false);
         }
 
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait(false))
+        // The cap is checked before the next item is requested (see AsyncEnumerableGate), so the
+        // loader never pulls an item it will not write.
+        await foreach (var item in items.WhileAsync(BelowMaximumItemCount, token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
 
@@ -771,12 +780,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
                 }
                 LogDebugItemSkipped();
                 continue;
-            }
-
-            if (CurrentItemCount >= MaximumItemCount)
-            {
-                LogDebugMaxReached();
-                break;
             }
 
             if (!TryFormatRecord(lineWriter, lineBuffer, item, fieldMap))
@@ -974,6 +977,23 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
                 Interlocked.Read(ref _currentLineNumber)
             );
         }
+    }
+
+
+
+    /// <summary>
+    /// The pull condition for the worker loop: <see langword="true"/> while fewer than
+    /// <c>MaximumItemCount</c> items have been loaded; logs once when the cap is reached.
+    /// </summary>
+    private bool BelowMaximumItemCount()
+    {
+        if (CurrentItemCount < MaximumItemCount)
+        {
+            return true;
+        }
+
+        LogDebugMaxReached();
+        return false;
     }
 
 
