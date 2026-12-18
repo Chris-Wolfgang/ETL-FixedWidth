@@ -87,7 +87,7 @@ public sealed class FixedWidthTransformer
 
     /// <summary>
     /// Initializes a new <see cref="FixedWidthTransformer{TSource, TDestination}"/> with the base-stage
-    /// configuration taken from <paramref name="options"/> (ADR-0009).
+    /// configuration taken from <paramref name="options"/> (ETL-Abstractions ADR-0009).
     /// </summary>
     /// <param name="transform">The per-record transformation.</param>
     /// <param name="options">
@@ -163,8 +163,9 @@ public sealed class FixedWidthTransformer
     /// <inheritdoc/>
     // S927: the override keeps the descriptive parameter names (source, cancellationToken) that are the
     // convention in this repo although the base class uses shorter ones. S4456: the argument check sits
-    // inside the async iterator on purpose, so the pre-yield throw surfaces at the call site rather than
-    // on first enumeration; hoisting it into a separate non-iterator method would break that contract.
+    // inside the async iterator, so like the rest of the iterator body it runs on the first
+    // MoveNextAsync, not at the call site. That is accepted: this protected worker is only called by the
+    // base class, and the throw still happens before any item is produced.
 #pragma warning disable S927, S4456
     protected override async IAsyncEnumerable<TDestination> TransformWorkerAsync
     (

@@ -594,7 +594,8 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
 
     /// <summary>
     /// The 1-based physical line number of the line most recently written to the output.
-    /// Updated after each line is written. Includes the header line and separator line
+    /// Set just before each line is written (after its record has been formatted), so while a
+    /// line is being written this is that line's number. Includes the header line and separator line
     /// if written. Matches the line number shown in a text editor.
     /// </summary>
     /// <remarks>

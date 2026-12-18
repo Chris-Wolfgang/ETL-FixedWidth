@@ -151,7 +151,8 @@ public class PersonRecord
     // The raw text "025" is trimmed of leading zeros and parsed to int 25.
     // Right alignment and '0' padding are purely cosmetic for the writer;
     // during extraction, TrimValue trims whitespace and the default parser
-    // handles numeric conversion via TypeConverter.
+    // converts the text with invariant-culture numeric parsing (a TypeConverter
+    // is only its fallback for types without a built-in parser).
     [FixedWidthField(2, 3, Alignment = FieldAlignment.Right, Pad = '0')]
     public int Age { get; set; }
 }

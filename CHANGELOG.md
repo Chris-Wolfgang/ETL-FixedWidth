@@ -97,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The base-stage `ReportingInterval` / `MaximumItemCount` / `SkipItemCount` setters are deprecated fleet-wide in favour of the options record, and `IncrementCurrentItemCount(int)` / `IncrementCurrentSkippedItemCount(int)` are available to derived stages. (#443)
-- `FixedWidthMultiRecordExtractor` gains a `(TextReader, options, logger)` constructor (ADR-0009); see **Fixed** below for how the three binary / multi-record options records carry their base configuration in this release. New `FixedWidthTransformerOptions` record and `FixedWidthTransformer(transform, options, logger)` constructor for the same reason. (#443)
+- `FixedWidthMultiRecordExtractor` gains a `(TextReader, options, logger)` constructor ([ETL-Abstractions ADR-0009](https://github.com/Chris-Wolfgang/ETL-Abstractions/blob/main/docs/adr/0009-options-record-for-stage-configuration.md)); see **Fixed** below for how the three binary / multi-record options records carry their base configuration in this release. New `FixedWidthTransformerOptions` record and `FixedWidthTransformer(transform, options, logger)` constructor for the same reason. (#443)
 
 ### Fixed
 
@@ -121,12 +121,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.12.0] - 2026-09-16
 
 ### Added
-- **The options records inherit the Abstractions 0.24 base records** (ADR-0009):
+- **The options records inherit the Abstractions 0.24 base records** ([ETL-Abstractions ADR-0009](https://github.com/Chris-Wolfgang/ETL-Abstractions/blob/main/docs/adr/0009-options-record-for-stage-configuration.md)):
   `FixedWidthExtractorOptions<TRecord> : ExtractorOptions` and `FixedWidthLoaderOptions : LoaderOptions` (the
   `*StreamOptions` records inherit through them). `ReportingInterval`, `MaximumItemCount`, `SkipItemCount` and
   `ErrorPolicy` are configured through the same record as every fixed-width setting and applied by the base
   constructor, so one object configures the whole stage.
-- **Options records for the extractor and loader** (ADR-0009, first half of #341; Chris-Wolfgang/ETL-Abstractions#455).
+- **Options records for the extractor and loader** ([ETL-Abstractions ADR-0009](https://github.com/Chris-Wolfgang/ETL-Abstractions/blob/main/docs/adr/0009-options-record-for-stage-configuration.md), first half of #341; Chris-Wolfgang/ETL-Abstractions#455).
   `FixedWidthExtractorOptions<TRecord>` carries the twelve parsing settings (`MalformedLineHandling`,
   `BlankLineHandling`, `LineFilter`, `RecordValidator`, `OnError`, `ValueParser`, `HeaderLineCount`,
   `FieldSeparator`, `FieldDelimiter`, `Schema`, `TrackByteOffset`, `StartByteOffset`);

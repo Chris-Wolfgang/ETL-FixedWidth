@@ -17,8 +17,8 @@ Wolfgang.Etl.FixedWidth provides an extractor and loader for reading and writing
 - **LineFilter for custom line control** — supply a delegate to include or exclude lines before parsing
 - **Timer-based progress reporting** — periodic `FixedWidthReport` snapshots via the Abstractions progress-timer infrastructure
 - **Zero-copy parsing with ReadOnlyMemory&lt;char&gt;** — slices line data without allocating intermediate strings where possible
-- **Span-based numeric parsing on net8.0+** — uses `ISpanParsable<T>` for allocation-free numeric conversion on modern runtimes
-- **Compiled delegates for reflection-free field access** — property getters and setters are compiled once and cached for fast field access
+- **Span-based numeric parsing on net5.0+** — numeric and date fields are parsed from `ReadOnlySpan<char>` without allocating an intermediate string
+- **Source-generated field access** — the bundled generator emits property getters and setters for `[FixedWidthField]` types at build time (AOT- and trim-friendly); types it does not cover fall back to compiled delegates, built once and cached
 - **Multi-TFM support** — targets net462, net481, netstandard2.0, net5.0, net6.0, net7.0, net8.0, net10.0, and net11.0
 
 ## Getting Help

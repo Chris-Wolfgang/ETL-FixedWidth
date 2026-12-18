@@ -44,7 +44,7 @@ await foreach (var account in extractor.ExtractAsync(CancellationToken.None))
 // Real mainframe data is usually EBCDIC — register the code-page provider and pass the encoding:
 //
 //     System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);   // System.Text.Encoding.CodePages
-//     var extractor = new FixedWidthBinaryExtractor<Account>(stream, System.Text.Encoding.GetEncoding("IBM037"), options: null);
+//     var extractor = new FixedWidthBinaryExtractor<Account>(stream, new FixedWidthBinaryExtractorOptions { Encoding = System.Text.Encoding.GetEncoding("IBM037") });
 
 #pragma warning disable CS1998 // synchronous sample sequence
 static async IAsyncEnumerable<Account> ToAsync(IEnumerable<Account> items)

@@ -174,8 +174,8 @@ public class InputRecord
 
 
 
-    // Column 1: Birth year, 4 characters. The default parser uses
-    // TypeConverter to parse "1990" into int 1990.
+    // Column 1: Birth year, 4 characters. The default parser converts
+    // "1990" to int 1990 with invariant-culture numeric parsing.
     [FixedWidthField(1, 4)]
     public int BirthYear { get; set; }
 }

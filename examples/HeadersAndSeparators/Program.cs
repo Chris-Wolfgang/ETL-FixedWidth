@@ -6,14 +6,14 @@
 //
 // KEY CONCEPTS:
 //
-//   WriteHeader (loader) / HasHeader (extractor):
+//   WriteHeader (loader) / HeaderLineCount (extractor):
 //       When true, the loader writes a header row before data rows using
 //       property names (or the Header attribute value if set). The extractor's
-//       HasHeader=true tells it to skip 1 header line. For multi-line headers,
-//       use HeaderLineCount directly (e.g. HeaderLineCount = 2).
+//       HeaderLineCount = 1 tells it to skip 1 header line. For multi-line headers,
+//       use a larger count (e.g. HeaderLineCount = 2).
 //
 //   FieldSeparator:
-//       When set (and WriteHeader/HasHeader is true), the loader writes a
+//       When set (and WriteHeader is true / HeaderLineCount > 0), the loader writes a
 //       separator line after the header, filling each field width with the
 //       separator character. The extractor skips this line automatically when
 //       FieldSeparator is set. The separator character itself does not need to
@@ -38,7 +38,7 @@
 //
 // This example:
 //   1. Loads ReportRecord data with header and separator
-//   2. Extracts it back with matching HasHeader and FieldSeparator
+//   2. Extracts it back with matching HeaderLineCount and FieldSeparator
 //   3. Shows a custom HeaderConverter that upper-cases headers
 //   4. Shows LineFilter to stop extraction at a footer line
 // ==========================================================================
@@ -144,15 +144,15 @@ public static class Program
         // ======================================================================
         // PART 2: Extract with matching header and separator settings
         // ======================================================================
-        Console.WriteLine("=== Extract with HasHeader + FieldSeparator ===");
+        Console.WriteLine("=== Extract with HeaderLineCount + FieldSeparator ===");
         Console.WriteLine();
 
         var reader2 = new StringReader(output1);
         var extractor2Options = new FixedWidthExtractorOptions<ReportRecord>
         {
 
-            // HasHeader: tells the extractor that line 1 is a header — skip it.
-            // This is a convenience for HeaderLineCount = 1. If your file has
+            // HeaderLineCount = 1: tells the extractor that line 1 is a header — skip it.
+            // (The obsolete HasHeader = true setter meant the same.) If your file has
             // multiple header lines (e.g. a title row and a column names row),
             // set HeaderLineCount = 2 instead.
             HeaderLineCount = 1,
