@@ -769,8 +769,11 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// that way. A byte-order mark that would switch the internal <see cref="StreamReader"/> to a
     /// <em>different</em> encoding (for example a UTF-16 BOM when UTF-8 was specified) is not
     /// supported for tracking and would yield incorrect offsets — pass the stream's real encoding to
-    /// the constructor when enabling tracking. A matching-encoding BOM (e.g. a UTF-8 BOM with the
-    /// default encoding) is handled correctly.
+    /// the constructor when enabling tracking. A byte-order mark the reader skips (the encoding's own
+    /// preamble, or a UTF-8 BOM read with a preamble-less UTF-8 encoding such as
+    /// <c>new UTF8Encoding(false)</c>) is counted. Offsets are absolute stream positions: when the
+    /// stream is not at position 0 at the start of extraction, the first offset is that position,
+    /// which is what <see cref="StartByteOffset"/> seeks to on resume.
     /// </remarks>
     public bool TrackByteOffset { get => _trackByteOffset; [Obsolete("Configure TrackByteOffset through FixedWidthExtractorOptions<TRecord> passed to the constructor instead. This setter will be removed in a future release.")] set => _trackByteOffset = value; }
 
@@ -1506,37 +1509,85 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
 
 
     /// <summary>
-    /// Returns the number of leading bytes that match <paramref name="encoding"/>'s byte-order-mark
-    /// preamble (which a <see cref="StreamReader"/> will silently skip), or 0 when the stream is not
-    /// seekable or has no matching BOM. The stream position is restored.
+    /// Returns the absolute stream offset of the first character the internal
+    /// <see cref="StreamReader"/> will decode: the stream's starting <see cref="Stream.Position"/>
+    /// plus the length of the byte-order mark it will silently skip. The reader skips
+    /// <paramref name="encoding"/>'s own preamble and, because it is created with
+    /// <c>detectEncodingFromByteOrderMarks: true</c>, any UTF-8/16/32 BOM, even when the configured
+    /// encoding has no preamble (for example <c>new UTF8Encoding(false)</c>). Returns 0 when the
+    /// stream is not seekable. The stream position is restored.
     /// </summary>
     private static async Task<long> DetectPreambleBytesAsync(Stream stream, Encoding encoding, CancellationToken token)
     {
-        var preamble = encoding.GetPreamble();
-        if (preamble.Length == 0 || !stream.CanSeek)
+        if (!stream.CanSeek)
         {
             return 0;
         }
 
         var origin = stream.Position;
-        var probe = new byte[preamble.Length];
-        var read = await stream.ReadAsync(probe, 0, probe.Length, token).ConfigureAwait(false);
-        stream.Seek(origin, SeekOrigin.Begin);
-
-        if (read < preamble.Length)
+        var probe = new byte[4];
+        var read = 0;
+        while (read < probe.Length)
         {
-            return 0;
+            var n = await stream.ReadAsync(probe, read, probe.Length - read, token).ConfigureAwait(false);
+            if (n == 0)
+            {
+                break;
+            }
+
+            read += n;
         }
 
-        for (var i = 0; i < preamble.Length; i++)
+        stream.Seek(origin, SeekOrigin.Begin);
+
+        return origin + SkippedBomLength(probe, read, encoding.GetPreamble());
+    }
+
+
+
+    /// <summary>
+    /// The number of leading bytes a <see cref="StreamReader"/> created with
+    /// <c>detectEncodingFromByteOrderMarks: true</c> skips: the configured encoding's preamble when the
+    /// data starts with it, otherwise a detected UTF-32 LE/BE, UTF-8 or UTF-16 LE/BE byte-order mark.
+    /// </summary>
+    private static int SkippedBomLength(byte[] probe, int read, byte[] preamble)
+    {
+        if (preamble.Length > 0 && StartsWith(probe, read, preamble))
         {
-            if (probe[i] != preamble[i])
+            return preamble.Length;
+        }
+
+        if (StartsWith(probe, read, 0xFF, 0xFE, 0x00, 0x00) || StartsWith(probe, read, 0x00, 0x00, 0xFE, 0xFF))
+        {
+            return 4;
+        }
+
+        if (StartsWith(probe, read, 0xEF, 0xBB, 0xBF))
+        {
+            return 3;
+        }
+
+        return StartsWith(probe, read, 0xFF, 0xFE) || StartsWith(probe, read, 0xFE, 0xFF) ? 2 : 0;
+    }
+
+
+
+    private static bool StartsWith(byte[] probe, int read, params byte[] prefix)
+    {
+        if (read < prefix.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < prefix.Length; i++)
+        {
+            if (probe[i] != prefix[i])
             {
-                return 0;
+                return false;
             }
         }
 
-        return preamble.Length;
+        return true;
     }
 
 

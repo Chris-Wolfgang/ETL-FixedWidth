@@ -108,6 +108,26 @@ internal static class BinaryFieldMap
 
 
 
+    /// <summary>
+    /// <see langword="true"/> for the property types a decoded number can be assigned to:
+    /// the primitive numerics, <see cref="bool"/>, <see cref="char"/>, <see cref="string"/> and enums
+    /// (nullable or not). <see cref="DateTime"/>, <see cref="Guid"/>, <see cref="TimeSpan"/> and other
+    /// structs or classes are rejected when the map is built instead of failing on the first record.
+    /// </summary>
+    private static bool IsNumericConvertible(Type propertyType)
+    {
+        var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        if (type.IsEnum)
+        {
+            return true;
+        }
+
+        var code = Type.GetTypeCode(type);
+        return code is not (TypeCode.Object or TypeCode.DateTime or TypeCode.DBNull or TypeCode.Empty);
+    }
+
+
+
     private static bool IsTemporal(Type propertyType)
     {
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
@@ -144,6 +164,16 @@ internal static class BinaryFieldMap
             (
                 $"The {where} is a {property.PropertyType.Name} text field and needs a Format on its " +
                 "[FixedWidthBinaryField] attribute (e.g. Format = \"yyyyMMdd\") so it can be read back."
+            );
+        }
+
+        if (attribute.Type is BinaryFieldType.Binary or BinaryFieldType.PackedDecimal && !IsNumericConvertible(property.PropertyType))
+        {
+            throw new InvalidOperationException
+            (
+                $"The {where} is a {attribute.Type} field on a property of type '{property.PropertyType.FullName}'. " +
+                "Binary and PackedDecimal fields decode to a number: map them to a numeric, bool, char, string " +
+                "or enum property (or a Nullable of one)."
             );
         }
 
