@@ -2,9 +2,9 @@ name: Cross-Platform Differential
 
 # Cross-platform / multi-arch differential (#149).
 #
-# pr.yaml already runs the suite on Linux/Windows/macOS and requires it to *pass*
-# on each. This workflow verifies it passes the SAME WAY on each — including
-# ARM64, which pr.yaml does not cover. Each runner produces a normalized list of
+# pr.yaml already runs the suite on Linux/Windows/macOS (x64 and, in Stages 4/5,
+# ARM64) and requires it to *pass* on each. This workflow verifies it passes the
+# SAME WAY on each platform. Each runner produces a normalized list of
 # "test name -> outcome"; the diff job fails if any platform's list diverges from
 # the linux-x64 reference (catching a test that passes on x64 but behaves
 # differently on arm64: culture sorts, line endings, timing, FS case).
@@ -16,7 +16,6 @@ on:
   pull_request:
     branches:
       - main
-      - vNext
     paths:
       - 'src/**'
       - 'tests/**'
@@ -100,7 +99,9 @@ jobs:
           empty=0
           for file in outcomes/outcomes-*/outcomes-*.txt; do
             label=$(basename "$file" .txt | sed 's/^outcomes-//')
-            if [ ! -s "$file" ]; then
+            # Count non-empty lines, not bytes: normalize-trx.py writes a lone newline
+            # (a 1-byte file) when it found no outcomes, which `-s` treats as non-empty.
+            if [ "$(grep -c . "$file" || true)" -eq 0 ]; then
               echo "::error::Leg '$label' produced no test outcomes — its test run failed to emit a .trx. Re-run the workflow; if it persists, investigate that leg."
               empty=1
             fi

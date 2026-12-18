@@ -12,7 +12,6 @@ on:
   pull_request:
     branches:
       - main
-      - vNext
   push:
     branches:
       - main
@@ -39,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           ACTIONLINT_VERSION="1.7.12"
-          ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+          ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"  # DevSkim: ignore DS173237 (a release checksum, not a secret)
           TARBALL="actionlint.tar.gz"
           curl -sSfL -o "$TARBALL" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           echo "${ACTIONLINT_SHA256}  ${TARBALL}" | sha256sum -c -
