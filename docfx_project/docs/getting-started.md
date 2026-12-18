@@ -212,7 +212,7 @@ using var extractor = new FixedWidthBinaryExtractor<AccountRecord>(stream);
 await foreach (var account in extractor.ExtractAsync(CancellationToken.None)) { /* … */ }
 ```
 
-Text fields decode with the encoding (ASCII by default). For EBCDIC, register the code-page provider and pass the encoding: `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` then `new FixedWidthBinaryExtractor<AccountRecord>(stream, Encoding.GetEncoding("IBM037"))`. Writing is symmetric via `FixedWidthBinaryLoader<T>`. See the [BinaryRecords example](examples.md#binaryrecords).
+Text fields decode with the encoding (ASCII by default). For EBCDIC, register the code-page provider and pass the encoding: `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` then `new FixedWidthBinaryExtractor<AccountRecord>(stream, new FixedWidthBinaryExtractorOptions { Encoding = Encoding.GetEncoding("IBM037") })`. Writing is symmetric via `FixedWidthBinaryLoader<T>`. See the [BinaryRecords example](examples.md#binaryrecords).
 
 ### Transforming between layouts
 
@@ -254,9 +254,11 @@ await foreach (var record in extractor.ExtractAsync(token))
 From a file or other `Stream`, the encoding travels on the options record (the `TextReader` form above already knows its encoding, so it takes no record):
 
 ```csharp
+// The extractor never disposes a caller-supplied stream (ADR 0008), so own it here.
+using var stream = File.OpenRead("batch.txt");
 using var extractor = new FixedWidthMultiRecordExtractor
 (
-    File.OpenRead("batch.txt"),
+    stream,
     new FixedWidthMultiRecordExtractorOptions { Encoding = Encoding.Latin1 }
 )
     .When(line => line[0] == 'H', typeof(HeaderRecord))
@@ -330,7 +332,7 @@ When nothing is listening, the extract/load loop (sampling once per operation) r
 ## Common Issues
 
 - **FieldOverflowException during loading** — a value exceeds its declared field length. Either increase the `Length` in `[FixedWidthField]` or switch to `FixedWidthConverter.Truncate`.
-- **MalformedLineException during extraction** — a line is shorter or longer than expected. Set `MalformedLineHandling` to `Skip` to ignore such lines, or correct the input data.
+- **MalformedLineException during extraction** — a line is shorter than the layout (`LineTooShortException`) or a field value cannot be converted (`FieldConversionException`). Characters past the last field are ignored, so an over-long line is not an error. Set `MalformedLineHandling` to `Skip` to ignore such lines, or correct the input data.
 
 ## Additional Resources
 

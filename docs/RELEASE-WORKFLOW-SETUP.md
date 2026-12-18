@@ -40,12 +40,19 @@ Ensure the following settings are enabled:
   - **Single developer repos:** 0 approvals (default)
   - **Multi-developer repos:** 1+ approvals (recommended)
 - ✅ **Require status checks to pass before merging**
-  - Required checks should include the following status check contexts:
+  - Required checks should include the following status check contexts (the main ruleset's list as of 2026-12-17):
+    - "Detect .NET Projects"
+    - "Protected Files Guard"
     - "Stage 1: Linux Tests (.NET 5.0-10.0) + Coverage Gate"
     - "Stage 2: Windows Tests (.NET 5.0-10.0, Framework 4.6.2-4.8.1)"
     - "Stage 3: macOS Tests (.NET 6.0-10.0)"
+    - "Stage 4: Linux ARM64 Tests"
+    - "Stage 5: Windows ARM64 Tests"
     - "Security Scan (DevSkim)"
-    - "Security Scan (CodeQL)"
+    - "Security Scan (CodeQL) (csharp)"
+    - "Secrets Scan (gitleaks)"
+    - "AOT smoke (linux-x64)"
+    - "AOT smoke (linux-arm64)"
 - ✅ **Require branches to be up to date before merging**
 - ✅ **Require conversation resolution before merging**
 - ✅ **Do not allow bypassing the above settings** (recommended, even for admins)
@@ -69,22 +76,17 @@ The workflow triggers automatically when the release is published.
 
 ### Expected Workflow Behavior
 
-1. **Job 1: validate-release** (3-10 minutes)
-   - Runs all framework tests with coverage
-   - Enforces the `CODECOV_MINIMUM` / `CODECOV_TEST_MINIMUM` coverage gates
-   - Uploads coverage report
-   - ✅ Auto-passes if tests succeed
+`release.yaml` runs these jobs (see the workflow for the exact steps):
 
-2. **Job 2: pack-and-validate** (2-5 minutes)
-   - Packs NuGet packages
-   - Performs smoke test installation
-   - Uploads packages as artifacts
-   - ✅ Auto-passes if packages are valid
-
-3. **Job 3: publish-nuget** (1-2 minutes)
-   - Obtains a temporary API key through NuGet Trusted Publishing (`NuGet/login`)
-   - Publishes packages to NuGet.org automatically
-   - ✅ Auto-completes if the Trusted Publishing policy matches
+1. **validate-release** (Windows): restores, builds and tests every test project on every target framework with coverage, and enforces `CODECOV_MINIMUM` / `CODECOV_TEST_MINIMUM`.
+2. **aot-smoke** (calls `aot-smoke.yaml`, after validate-release): publishes and runs the Native AOT smoke app.
+3. **pack-and-validate** (Windows, after validate-release): packs the NuGet packages, smoke-tests installing them, generates the SBOM, `SHA256SUMS.txt`, `BUILD-MANIFEST.txt` and the reproducible-build manifest, and uploads the packages as an artifact.
+4. **verify-docs-build** (Windows, after validate-release and pack-and-validate): builds the DocFX site without deploying it.
+5. **sourcelink-snupkg** (Linux, after pack-and-validate): verifies the SourceLink data in the `.snupkg`.
+6. **publish-nuget** (Windows, after pack-and-validate, verify-docs-build, sourcelink-snupkg and aot-smoke): attests the packages, obtains a temporary API key through NuGet Trusted Publishing (`NuGet/login`) and pushes to NuGet.org.
+7. **sourcelink-symbol-server-smoke** (Linux, after publish-nuget): checks the published symbols resolve.
+8. **trigger-docs** (calls `docfx.yaml`, after validate-release): builds and deploys the documentation.
+9. **update-release-artifacts** (Linux, after validate-release, pack-and-validate and publish-nuget): attaches the packages, SBOMs and manifests to the GitHub Release.
 
 ### Monitoring the Workflow
 
@@ -161,37 +163,17 @@ Before creating a production GitHub Release (e.g., `v1.0.0`):
 ## Workflow Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  Trigger: Published GitHub Release                          │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│  Job 1: validate-release (Windows)                          │
-│  • Restore & Build                                          │
-│  • Test all frameworks (net5.0-10.0, net462-481)           │
-│  • Collect coverage                                         │
-│  • Enforce the src / test coverage gates                    │
-│  • Upload coverage artifacts                                │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼ (only if tests pass)
-┌─────────────────────────────────────────────────────────────┐
-│  Job 2: pack-and-validate (Windows)                         │
-│  • Restore & Build (fresh)                                  │
-│  • Pack NuGet packages                                      │
-│  • Smoke test installation                                  │
-│  • Upload package artifacts                                 │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼ (only if packing succeeds)
-┌─────────────────────────────────────────────────────────────┐
-│  Job 3: publish-nuget (Windows)                             │
-│  • Download packages                                        │
-│  • NuGet/login (Trusted Publishing, OIDC)                   │
-│  • Publish to NuGet.org automatically                       │
-└─────────────────────────────────────────────────────────────┘
+release published
+  └─ validate-release ──┬─ aot-smoke ─────────────────────────────┐
+                        ├─ pack-and-validate ─┬─ sourcelink-snupkg ┤
+                        │                     └─ verify-docs-build ┤
+                        │                                          └─ publish-nuget ─┬─ sourcelink-symbol-server-smoke
+                        │                                                            └─ update-release-artifacts
+                        └─ trigger-docs (docfx.yaml)
 ```
+
+`verify-docs-build` also waits for `validate-release`, and `update-release-artifacts` also waits for
+`validate-release` and `pack-and-validate`.
 
 ## Key Improvements Over Previous Workflow
 

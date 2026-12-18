@@ -324,6 +324,10 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             }
             catch (Exception ex) when (ex is LineTooShortException or MalformedLineException or FieldConversionException)
             {
+                // FillRow may have overwritten some columns before it threw: the buffer now mixes
+                // two rows, so there is no valid current row until a later Read succeeds.
+                _hasRow = false;
+
                 if (MalformedLineHandling == MalformedLineHandling.Skip)
                 {
                     continue;

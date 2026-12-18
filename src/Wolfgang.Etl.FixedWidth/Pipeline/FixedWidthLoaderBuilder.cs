@@ -140,14 +140,25 @@ internal sealed class FixedWidthLoaderBuilder<[DynamicallyAccessedMembers(Trimme
             owned = writer;
         }
 
-        var sink = _pipeline.To(loader);
-
-        if (owned is not null)
+        try
         {
-            sink = sink.DisposingOwned(owned);
-        }
+            var sink = _pipeline.To(loader);
 
-        return sink.RunAsync(progress, token);
+            if (owned is not null)
+            {
+                sink = sink.DisposingOwned(owned);
+            }
+
+            return sink.RunAsync(progress, token);
+        }
+        catch
+        {
+            // Composing the sink (or starting the run) threw before DisposingOwned could take
+            // over: release what this method opened so the output file is not left locked.
+            // Disposing twice is harmless if the sink had already taken ownership.
+            owned?.Dispose();
+            throw;
+        }
     }
 
 

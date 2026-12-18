@@ -7,7 +7,7 @@ fixed-width text and binary/mainframe records. It provides extractors and loader
 on `Wolfgang.Etl.Abstractions` (`ExtractorBase` / `LoaderBase` / `TransformerBase`),
 plus a Roslyn analyzer package (`Wolfgang.Etl.FixedWidth.Analyzers`, rules FW00x).
 
-- **Source:** `src/Wolfgang.Etl.FixedWidth/` (targets `net462;net481;netstandard2.0;net5.0;net6.0;net7.0;net8.0;net10.0`)
+- **Source:** `src/Wolfgang.Etl.FixedWidth/` (targets `net462;net481;netstandard2.0;net5.0;net6.0;net7.0;net8.0;net10.0;net11.0`)
   and `src/Wolfgang.Etl.FixedWidth.Analyzers/`.
 - **Tests:** `tests/Wolfgang.Etl.FixedWidth.Tests.Unit/` (multi-TFM, contract tests from
   `Wolfgang.Etl.TestKit.Xunit`), plus `Tests.Concurrency`, `Tests.Fuzz`, `Tests.Snapshot`,
@@ -48,7 +48,7 @@ restored with `dotnet tool restore`.
 ## Conventions
 
 The code style (Allman braces, three blank lines between members, multi-line argument
-lists, file-scoped namespaces, `Method_when_condition_expected_result` test names) and the
+lists, file-scoped namespaces, sentence-style test names that state the behaviour, e.g. `A_dry_run_writes_nothing`; existing `Method_when_condition_expected_result` names stay) and the
 contribution workflow are documented in [`CONTRIBUTING.md`](../CONTRIBUTING.md). Record
 user-visible changes as a fragment in `changelog/unreleased/` (format in `scripts/changelog.ps1`;
 required whenever `src/` changes, unless the PR is labelled `no-changelog`).

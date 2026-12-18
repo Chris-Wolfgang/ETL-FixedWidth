@@ -22,7 +22,7 @@ Demonstrates loading to and extracting from compressed streams. Because the `Str
 
 ## RoundTrip
 
-Shows a full round-trip pipeline: extracting records from fixed-width text, then loading them back out to produce identical output. Validates that extraction and loading are symmetric.
+Shows a full extract, transform, load pipeline: extracting records from fixed-width text, calculating each person's age from their birth year, and loading the transformed records out in a new fixed-width layout.
 
 [View source](https://github.com/Chris-Wolfgang/ETL-FixedWidth/tree/main/examples/RoundTrip)
 

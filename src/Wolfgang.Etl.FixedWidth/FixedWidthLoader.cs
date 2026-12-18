@@ -594,7 +594,8 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
 
     /// <summary>
     /// The 1-based physical line number of the line most recently written to the output.
-    /// Updated after each line is written. Includes the header line and separator line
+    /// Set just before each line is written (after its record has been formatted), so while a
+    /// line is being written this is that line's number. Includes the header line and separator line
     /// if written. Matches the line number shown in a text editor.
     /// </summary>
     /// <remarks>
@@ -667,7 +668,11 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
     /// </param>
     protected override void Dispose(bool disposing)
     {
-        if (disposing && _ownsWriter)
+        // In dry-run mode the owned writer is not disposed: StreamWriter.Dispose flushes, and the
+        // first flush emits the encoding's preamble (a UTF-8 BOM by default) into the caller's
+        // stream, which the dry-run contract forbids. The writer holds no handle of its own
+        // (leaveOpen: true), so leaving it to the GC releases nothing the caller needs.
+        if (disposing && _ownsWriter && !IsDryRun)
         {
             _writer.Dispose();
         }
@@ -717,6 +722,13 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
         // pre-cancelled load reads nothing (TestKit LoaderBase cancellation contract).
         token.ThrowIfCancellationRequested();
 
+        if (items == null)
+        {
+            // LoaderBase.LoadAsync already rejects null; this guard documents the contract for the
+            // pull gate below.
+            throw new ArgumentNullException(nameof(items));
+        }
+
         var fieldMap = ResolveFieldMap();
         LogLoadingStarted(fieldMap);
 
@@ -749,7 +761,9 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             await WriteHeaderAsync(fieldMap, target).ConfigureAwait(false);
         }
 
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait(false))
+        // The cap is checked before the next item is requested (see AsyncEnumerableGate), so the
+        // loader never pulls an item it will not write.
+        await foreach (var item in items.WhileAsync(BelowMaximumItemCount, token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
 
@@ -767,12 +781,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
                 }
                 LogDebugItemSkipped();
                 continue;
-            }
-
-            if (CurrentItemCount >= MaximumItemCount)
-            {
-                LogDebugMaxReached();
-                break;
             }
 
             if (!TryFormatRecord(lineWriter, lineBuffer, item, fieldMap))
@@ -970,6 +978,23 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
                 Interlocked.Read(ref _currentLineNumber)
             );
         }
+    }
+
+
+
+    /// <summary>
+    /// The pull condition for the worker loop: <see langword="true"/> while fewer than
+    /// <c>MaximumItemCount</c> items have been loaded; logs once when the cap is reached.
+    /// </summary>
+    private bool BelowMaximumItemCount()
+    {
+        if (CurrentItemCount < MaximumItemCount)
+        {
+            return true;
+        }
+
+        LogDebugMaxReached();
+        return false;
     }
 
 

@@ -6,7 +6,7 @@
 // a long-running extraction using the timer-based progress model.
 //
 // Key concepts:
-//   - ReportingInterval (TimeSpan): controls how often the internal timer
+//   - ReportingInterval (int, milliseconds): controls how often the internal timer
 //     fires. The timer starts automatically when ExtractAsync is called with
 //     a non-null IProgress<FixedWidthReport> parameter. Set this BEFORE calling
 //     ExtractAsync.

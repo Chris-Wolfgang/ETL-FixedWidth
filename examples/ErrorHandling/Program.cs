@@ -25,7 +25,7 @@
 //
 // MalformedLineHandling modes:
 //   - ThrowException (default) — throws immediately on the first bad line
-//   - Skip           — silently skips bad lines, increments CurrentSkippedItemCount
+//   - Skip           — silently skips bad lines, increments CurrentRejectedItemCount
 //   - ReturnDefault  — yields a default-constructed record for bad lines
 //
 // ErrorPolicy (from Wolfgang.Etl.Abstractions, on every stage's options):
@@ -87,7 +87,7 @@ public static class Program
     // Line 2: Too short — "SHORT" (only 5 chars, expected 28)
     // Line 3: Good      — "WDG02    9.50Widget Beta    "
     // Line 4: Blank     — "" (empty line)
-    // Line 5: Bad price — "WDG03 NOT_NUMBWidget Gamma   " (decimal parse fails)
+    // Line 5: Bad price — "WDG03NOT_NUMBWidget Gamma   " (decimal parse fails)
     // Line 6: Good      — "WDG04   49.00Widget Delta   "
     // -----------------------------------------------------------------
 
@@ -98,8 +98,8 @@ public static class Program
             "SHORT" + Environment.NewLine +
             "WDG02    9.50Widget Beta    " + Environment.NewLine +
             "" + Environment.NewLine +
-            "WDG03NOT_NUMBWidget Gamma  " + Environment.NewLine +
-            "WDG04   49.00Widget Delta  ";
+            "WDG03NOT_NUMBWidget Gamma   " + Environment.NewLine +
+            "WDG04   49.00Widget Delta   ";
     }
 
 
@@ -203,10 +203,11 @@ public static class Program
     // Scenario 2: Skip
     // =====================================================================
     // Bad lines are silently skipped. The extractor increments
-    // CurrentSkippedItemCount for each skipped line and continues to the
+    // CurrentRejectedItemCount for each skipped line and continues to the
     // next. Use this mode when you want to process as many good records
     // as possible and handle errors after the fact (e.g., by checking
-    // the skipped count).
+    // the rejected count). CurrentSkippedItemCount is a different counter:
+    // it counts lines skipped by the SkipItemCount budget, not bad lines.
     // =====================================================================
 
     private static async Task SkipErrors()
@@ -223,7 +224,7 @@ public static class Program
             // Also skip blank lines so they do not cause errors.
             // When BlankLineHandling is Skip, blank lines are invisible to all
             // counting logic — they do not affect SkipItemCount, MaximumItemCount,
-            // or CurrentSkippedItemCount.
+            // CurrentSkippedItemCount or CurrentRejectedItemCount.
             BlankLineHandling = BlankLineHandling.Skip,
         };
 
@@ -239,11 +240,11 @@ public static class Program
 
         Console.WriteLine();
         Console.WriteLine($"  Total extracted:  {extractor.CurrentItemCount}");
-        Console.WriteLine($"  Total skipped:    {extractor.CurrentSkippedItemCount}");
+        Console.WriteLine($"  Total rejected:   {extractor.CurrentRejectedItemCount}");
         Console.WriteLine($"  Total lines read: {extractor.CurrentLineNumber}");
 
-        // The skipped count tells you how many lines had problems.
-        // In this example, 2 lines are skipped (the too-short line and
+        // The rejected count tells you how many lines had problems.
+        // In this example, 2 lines are rejected (the too-short line and
         // the line with an unparseable decimal). The blank line is
         // invisible when BlankLineHandling is Skip, so it does not
         // appear in any count.

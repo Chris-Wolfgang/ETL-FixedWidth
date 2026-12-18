@@ -94,7 +94,7 @@ public static class Program
         // -----------------------------------------------------------------
 
         var data =
-            "Alice Johnson  Y03/15/2020Engr" + Environment.NewLine +
+            "Alice Johnson  Y03/15/2020Engr      " + Environment.NewLine +
             "Bob Smith      N11/01/2018Sales     " + Environment.NewLine +
             "Carol Davis    Y07/22/2022Marketing ";
 

@@ -143,8 +143,14 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
     protected override async Task LoadWorkerAsync(IAsyncEnumerable<TRecord> items, CancellationToken cancellationToken)
 #pragma warning restore S927
     {
-        // items is guaranteed non-null by the LoaderBase.LoadAsync entry point.
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (items == null)
+        {
+            // LoaderBase.LoadAsync already rejects null; this guard documents the contract for the
+            // pull gate below.
+            throw new ArgumentNullException(nameof(items));
+        }
 
         if (_logger.IsEnabled(LogLevel.Information))
         {
@@ -161,7 +167,9 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
 
         var buffer = new byte[_map.RecordByteLength];
 
-        await foreach (var item in items.WithCancellation(cancellationToken).ConfigureAwait(false))
+        // The cap is checked before the next item is requested (see AsyncEnumerableGate), so the
+        // loader never pulls an item it will not write.
+        await foreach (var item in items.WhileAsync(() => CurrentItemCount < MaximumItemCount, cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -176,11 +184,6 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
             {
                 IncrementCurrentSkippedItemCount();
                 continue;
-            }
-
-            if (CurrentItemCount >= MaximumItemCount)
-            {
-                break;
             }
 
             if (!TryEncodeRecord(item, buffer))

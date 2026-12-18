@@ -233,8 +233,10 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
     {
         if (_pipeline is null)
         {
-            var extractor = BuildExtractor(out var ownedResources);
-            _pipeline = EtlPipeline.Create().From(DrainThenDisposeAsync(extractor, ownedResources));
+            // The extractor (and, for a path source, the file) is created on first enumeration,
+            // not here: composing a pipeline that later fails to compose further, or is never run,
+            // must not hold a handle on the source.
+            _pipeline = EtlPipeline.Create().From(BuildThenDrainAsync());
         }
 
         return _pipeline;
@@ -270,7 +272,16 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
         {
             // Path source: the builder owns the reader it opens, so dispose it once drained.
             var reader = new StreamReader(_path!, _encoding, detectEncodingFromByteOrderMarks: true, bufferSize: PathBufferSize);
-            extractor = new FixedWidthExtractor<T>(reader, _options);
+            try
+            {
+                extractor = new FixedWidthExtractor<T>(reader, _options);
+            }
+            catch
+            {
+                // The extractor rejected its options: release the file the builder just opened.
+                reader.Dispose();
+                throw;
+            }
             ownedResources = new object?[] { reader };
         }
 
@@ -280,17 +291,14 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
 
 
     /// <summary>
-    /// Yields every record from the extractor, then disposes the owned resources in a
-    /// <see langword="finally"/> block so they are released whether the run succeeds, throws, or is
-    /// cancelled. The pipeline's cancellation token is forwarded here by the generic core.
+    /// Builds the extractor on first enumeration, yields every record from it, then disposes the
+    /// owned resources in a <see langword="finally"/> block so they are released whether the run
+    /// succeeds, throws, or is cancelled. The pipeline's cancellation token is forwarded here by the
+    /// generic core.
     /// </summary>
-    private static async IAsyncEnumerable<T> DrainThenDisposeAsync
-    (
-        FixedWidthExtractor<T> extractor,
-        object?[] ownedResources,
-        [EnumeratorCancellation] CancellationToken token = default
-    )
+    private async IAsyncEnumerable<T> BuildThenDrainAsync([EnumeratorCancellation] CancellationToken token = default)
     {
+        var extractor = BuildExtractor(out var ownedResources);
         try
         {
             await foreach (var item in extractor.ExtractAsync(token).ConfigureAwait(false))

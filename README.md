@@ -4,7 +4,7 @@ Extractor and Loader for reading and writing fixed width files and text streams
 
 [![NuGet](https://img.shields.io/nuget/v/Wolfgang.Etl.FixedWidth.svg?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Wolfgang.Etl.FixedWidth/)
 [![Downloads](https://img.shields.io/nuget/dt/Wolfgang.Etl.FixedWidth.svg?logo=nuget&label=downloads)](https://www.nuget.org/packages/Wolfgang.Etl.FixedWidth/)
-[![PR build](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/pr.yaml?event=pull_request_target&label=PR%20build&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/pr.yaml)
+[![PR build](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/pr.yaml?branch=main&event=push&label=PR%20build&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/pr.yaml)
 [![release](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/release.yaml?event=release&label=release&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/release.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-Multi--Targeted-purple.svg)](https://dotnet.microsoft.com/)
@@ -274,7 +274,11 @@ Text fields decode with the extractor/loader's encoding — **ASCII by default**
 
 ```csharp
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-using var extractor = new FixedWidthBinaryExtractor<AccountRecord>(stream, Encoding.GetEncoding("IBM037"));
+using var extractor = new FixedWidthBinaryExtractor<AccountRecord>
+(
+    stream,
+    new FixedWidthBinaryExtractorOptions { Encoding = Encoding.GetEncoding("IBM037") }
+);
 ```
 
 Writing is symmetric — `FixedWidthBinaryLoader<T>` encodes each field back to its `COMP`/`COMP-3`/text bytes. See the [BinaryRecords](examples/BinaryRecords) example for a runnable write → read round trip.
@@ -349,9 +353,11 @@ await foreach (var record in extractor.ExtractAsync(token))
 From a file or other `Stream`, the encoding travels on the options record (the `TextReader` form above already knows its encoding, so it takes no record):
 
 ```csharp
+// The extractor never disposes a caller-supplied stream (ADR 0008), so own it here.
+using var stream = File.OpenRead("batch.txt");
 using var extractor = new FixedWidthMultiRecordExtractor
 (
-    File.OpenRead("batch.txt"),
+    stream,
     new FixedWidthMultiRecordExtractorOptions { Encoding = Encoding.Latin1 }
 )
     .When(line => line[0] == 'H', typeof(HeaderRecord))
@@ -526,7 +532,7 @@ This library targets:
 
 - **.NET Framework:** 4.6.2, 4.8.1
 - **.NET Standard:** 2.0
-- **.NET:** 5.0, 6.0, 7.0, 8.0, 10.0
+- **.NET:** 5.0, 6.0, 7.0, 8.0, 10.0, 11.0
 
 > The CI test matrix additionally exercises the library on .NET Framework 4.7.x/4.8, .NET Core 3.1 and .NET 9.0 via the nearest package asset; those are tested-against runtimes, not package target frameworks.
 
@@ -568,7 +574,7 @@ This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enfor
 ## 🛠️ Building from Source
 
 ### Prerequisites
-- [.NET 11.0 SDK](https://dotnet.microsoft.com/download) to build this repository (`global.json` pins 11.0.100 with `latestFeature` roll-forward). That is a build-tool requirement only: your own project can target any framework the package ships for (see *Multi-TFM support* above)
+- [.NET 11.0 SDK](https://dotnet.microsoft.com/download) to build this repository (`global.json` pins 11.0.100 with `latestFeature` roll-forward). That is a build-tool requirement only: your own project can target any framework the package ships for (see [Supported Frameworks](#-supported-frameworks) above)
 - Optional: [PowerShell Core](https://github.com/PowerShell/PowerShell) for formatting scripts
 
 ### Build Steps

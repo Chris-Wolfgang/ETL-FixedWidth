@@ -20,8 +20,10 @@ downstream `.NET` repo in the fleet.
 | Pick a different version in the dropdown | Browser navigates to `/<repo>/versions/<picked>/` |
 
 The "latest" alias is filtered out of the dropdown (redundant — the
-highest-numbered `v*` row already represents latest); `versions.json`
-still includes it so external links / scripts can resolve it.
+highest-numbered `v*` row already represents latest) EXCEPT when the reader
+is on `/versions/latest/` itself, where it is kept so the dropdown can
+pre-select the page actually shown; `versions.json` always includes it so
+external links / scripts can resolve it.
 
 ---
 

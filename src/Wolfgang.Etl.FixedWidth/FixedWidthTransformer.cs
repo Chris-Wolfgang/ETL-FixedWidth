@@ -87,7 +87,7 @@ public sealed class FixedWidthTransformer
 
     /// <summary>
     /// Initializes a new <see cref="FixedWidthTransformer{TSource, TDestination}"/> with the base-stage
-    /// configuration taken from <paramref name="options"/> (ADR-0009).
+    /// configuration taken from <paramref name="options"/> (ETL-Abstractions ADR-0009).
     /// </summary>
     /// <param name="transform">The per-record transformation.</param>
     /// <param name="options">
@@ -163,8 +163,9 @@ public sealed class FixedWidthTransformer
     /// <inheritdoc/>
     // S927: the override keeps the descriptive parameter names (source, cancellationToken) that are the
     // convention in this repo although the base class uses shorter ones. S4456: the argument check sits
-    // inside the async iterator on purpose, so the pre-yield throw surfaces at the call site rather than
-    // on first enumeration; hoisting it into a separate non-iterator method would break that contract.
+    // inside the async iterator, so like the rest of the iterator body it runs on the first
+    // MoveNextAsync, not at the call site. That is accepted: this protected worker is only called by the
+    // base class, and the throw still happens before any item is produced.
 #pragma warning disable S927, S4456
     protected override async IAsyncEnumerable<TDestination> TransformWorkerAsync
     (
@@ -184,7 +185,9 @@ public sealed class FixedWidthTransformer
 
         LogTransformationStarted();
 
-        await foreach (var item in source.WithCancellation(cancellationToken).ConfigureAwait(false))
+        // The cap is checked before the next item is requested (see AsyncEnumerableGate), so the
+        // transformer never pulls an item it will not yield.
+        await foreach (var item in source.WhileAsync(() => CurrentItemCount < MaximumItemCount, cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -197,11 +200,6 @@ public sealed class FixedWidthTransformer
             {
                 IncrementCurrentSkippedItemCount();
                 continue;
-            }
-
-            if (CurrentItemCount >= MaximumItemCount)
-            {
-                break;
             }
 
             if (!TryTransform(item, out var result))
@@ -325,11 +323,18 @@ public sealed class FixedWidthTransformer
 #endif
     private static Func<TSource, TDestination> BuildPropertyMapper()
     {
-        var constructor = typeof(TDestination).GetConstructor(Type.EmptyTypes)
-            ?? throw new InvalidOperationException
+        // A value type always has a default value even without a declared parameterless
+        // constructor (GetConstructor returns null for it), so it is created with Expression.New(Type).
+        var construct = typeof(TDestination).IsValueType
+            ? Expression.New(typeof(TDestination))
+            : Expression.New
             (
-                $"Type '{typeof(TDestination).FullName}' needs a public parameterless constructor " +
-                "for FixedWidthTransformer.ByMatchingProperties()."
+                typeof(TDestination).GetConstructor(Type.EmptyTypes)
+                    ?? throw new InvalidOperationException
+                    (
+                        $"Type '{typeof(TDestination).FullName}' needs a public parameterless constructor " +
+                        "for FixedWidthTransformer.ByMatchingProperties()."
+                    )
             );
 
         var destinationProperties = typeof(TDestination).GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -339,7 +344,7 @@ public sealed class FixedWidthTransformer
         var source = Expression.Parameter(typeof(TSource), "source");
         var destination = Expression.Variable(typeof(TDestination), "destination");
 
-        var body = new List<Expression> { Expression.Assign(destination, Expression.New(constructor)) };
+        var body = new List<Expression> { Expression.Assign(destination, construct) };
 
         foreach (var sourceProperty in typeof(TSource).GetProperties(BindingFlags.Public | BindingFlags.Instance)
                      .Where(p => p.GetMethod != null && p.GetMethod.IsPublic && p.GetIndexParameters().Length == 0))

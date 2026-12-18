@@ -193,8 +193,9 @@ internal sealed class BinaryFieldDescriptor
     // True for the failures the codecs (PackedDecimal, BinaryInteger, FixedWidthConverter, Convert.ToXxx)
     // raise for bad data or an unrepresentable value. Layout and encoding errors (InvalidOperationException,
     // FieldOverflowException) are not wrapped.
+    // InvalidCastException: Convert.ChangeType from the decoded number to an enum property.
     internal static bool IsCodecFailure(Exception ex)
-        => ex is FormatException || ex is OverflowException || ex is ArgumentException;
+        => ex is FormatException || ex is OverflowException || ex is ArgumentException || ex is InvalidCastException;
 
 
 

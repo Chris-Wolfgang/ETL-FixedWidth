@@ -14,7 +14,7 @@ namespace Wolfgang.Etl.FixedWidth;
 /// </summary>
 /// <remarks>
 /// Every property is <see langword="init"/>-only: settle the configuration before a run rather than
-/// mutating it during one (ADR-0009). The documented defaults live on the property initializers, so
+/// mutating it during one (ETL-Abstractions ADR-0009). The documented defaults live on the property initializers, so
 /// no constructor can diverge from them; a <see langword="null"/> options argument means "all defaults".
 /// Members that reject a value do so from the <see langword="init"/> accessor, so an invalid record
 /// cannot be constructed.
