@@ -46,7 +46,17 @@ jobs:
           # Every file the PR adds, modifies, renames, copies or deletes — the API's view of
           # the PR diff against its merge base, so a PR that is merely behind main is not
           # blamed for files main changed since it branched.
-          mapfile -t all_changed < <(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          # Capture first: errexit does not see the exit status of a `< <(...)` process
+          # substitution, so a failed or partial API call would leave the list empty and
+          # reach the pass branch below. An assignment's status is the substitution's.
+          changed_list=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          mapfile -t all_changed <<< "$changed_list"
+          # A pull request always changes at least one file; an empty list means the API
+          # answer is missing, not that nothing changed.
+          if [ -z "$changed_list" ] || [ ${#all_changed[@]} -eq 0 ]; then
+            echo "::error::The changed-files API returned no files for PR #$PR_NUMBER - refusing to pass the guard on an empty list."
+            exit 1
+          fi
           protected=(); other=()
           for file in "${all_changed[@]}"; do
             case "$file" in

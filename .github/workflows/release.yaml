@@ -240,6 +240,9 @@ jobs:
 
               Write-Host "Testing framework: $fw" -ForegroundColor Yellow
 
+              # Tee the console output for the zero-tests guard below (same guard as
+              # pr.yaml Stage 2): `dotnet test` exits 0 when the adapter finds NO tests.
+              $testLog = [System.IO.Path]::GetTempFileName()
               # Collect coverage only for .NET 5.0+ TFMs; still run tests for all frameworks
               if ($fw -match '^net([5-9]|[1-9][0-9]+)\.') {
                 dotnet test $testProj.FullName `
@@ -250,7 +253,7 @@ jobs:
                   --settings coverlet.runsettings `
                   --collect:"XPlat Code Coverage" `
                   --results-directory "./TestResults" `
-                  --logger "console;verbosity=minimal"
+                  --logger "console;verbosity=minimal" 2>&1 | Tee-Object -FilePath $testLog
               } else {
                 # For older frameworks (e.g., netstandard, net4x, net3x, etc.), run tests without coverage
                 dotnet test $testProj.FullName `
@@ -259,7 +262,7 @@ jobs:
                   --no-build `
                   --no-restore `
                   --results-directory "./TestResults" `
-                  --logger "console;verbosity=minimal"
+                  --logger "console;verbosity=minimal" 2>&1 | Tee-Object -FilePath $testLog
               }
 
               if ($LASTEXITCODE -ne 0) {
@@ -269,6 +272,12 @@ jobs:
                   Write-Error "❌ Tests failed in $($testProj.Name)"
                 }
                 exit $LASTEXITCODE
+              }
+              $testOutput = Get-Content $testLog -Raw
+              Remove-Item $testLog -Force -ErrorAction SilentlyContinue
+              if ($testOutput -match 'No test is available' -or $testOutput -notmatch '(?i)total( tests)?:\s*[1-9][0-9]*') {
+                Write-Error "❌ Zero tests ran for $fw in $($testProj.Name) - the test adapter found nothing to execute. dotnet test exits 0 in this case, so the release fails here instead."
+                exit 1
               }
             }
             Write-Host ""
@@ -447,10 +456,12 @@ jobs:
           # Check whether any .nupkg files were actually created
           $packages = Get-ChildItem -Path $packagesPath -Filter '*.nupkg' -ErrorAction SilentlyContinue
 
+          # src/ has projects (the zero-project template case returned above), so an empty
+          # output folder means packing silently produced nothing - fail rather than let the
+          # publish jobs skip on has-packages=false and the release end green with no package.
           if ($packages.Count -eq 0) {
-            Write-Warning "No .nupkg files were produced during packing - downstream publish and release jobs will be skipped"
-            "has-packages=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            exit 0
+            Write-Error "❌ No .nupkg files were produced although src/ has $($projects.Count) project(s) - check IsPackable and the pack output path"
+            exit 1
           }
 
           # At least one package was created successfully
@@ -589,7 +600,9 @@ jobs:
             dotnet CycloneDX $proj.FullName --output $sbomDir --filename $sbomName --json
 
             if ($LASTEXITCODE -ne 0) {
-              Write-Warning "⚠️ SBOM generation failed for $($proj.Name) - continuing"
+              # A release must not ship without its SBOM: fail instead of continuing.
+              Write-Error "❌ SBOM generation failed for $($proj.Name)"
+              exit $LASTEXITCODE
             } else {
               Write-Host "✅ SBOM generated: $sbomName" -ForegroundColor Green
             }
@@ -689,6 +702,28 @@ jobs:
           fi
           sort -u -k2 "$sums.tmp" > "$sums"
           rm "$sums.tmp"
+          # Build properties of the PACKED project(s), evaluated before the heredoc: a
+          # command substitution inside a heredoc does not trip errexit, so a failed
+          # evaluation would write an empty value into the attested manifest. The first
+          # src csproj is the (non-packable) analyzer project, so pick by IsPackable.
+          cib_values=""; det_values=""
+          while IFS= read -r proj; do
+            packable=$(dotnet msbuild "$proj" -noLogo -getProperty:IsPackable -p:Configuration=Release | tr -d '[:space:]')
+            [ "$packable" = "true" ] || continue
+            cib=$(dotnet msbuild "$proj" -noLogo -getProperty:ContinuousIntegrationBuild -p:Configuration=Release | tr -d '[:space:]')
+            det=$(dotnet msbuild "$proj" -noLogo -getProperty:Deterministic -p:Configuration=Release | tr -d '[:space:]')
+            if [ "$cib" != "true" ] || [ "$det" != "true" ]; then
+              echo "::error file=$proj::Packed project must build with ContinuousIntegrationBuild=true and Deterministic=true (got '$cib' / '$det')"
+              exit 1
+            fi
+            name=$(basename "$proj" .csproj)
+            cib_values="${cib_values:+$cib_values, }$name=$cib"
+            det_values="${det_values:+$det_values, }$name=$det"
+          done < <(git ls-files 'src/*.csproj' 'src/**/*.csproj')
+          if [ -z "$cib_values" ]; then
+            echo "::error::No packable src project found for BUILD-MANIFEST.txt"
+            exit 1
+          fi
           cat > nuget-packages/BUILD-MANIFEST.txt <<EOF
           tag: ${TAG_NAME}
           commit: ${GITHUB_SHA}
@@ -698,8 +733,8 @@ jobs:
           runner-os: ${RUNNER_OS} ${RUNNER_ARCH}
           runner-image: ${ImageOS:-unknown} ${ImageVersion:-unknown}
           CI: ${CI:-}
-          ContinuousIntegrationBuild: $(dotnet msbuild "$(git ls-files 'src/*.csproj' 'src/**/*.csproj' | head -n1)" -noLogo -getProperty:ContinuousIntegrationBuild -p:Configuration=Release | tr -d '[:space:]')
-          Deterministic: $(dotnet msbuild "$(git ls-files 'src/*.csproj' 'src/**/*.csproj' | head -n1)" -noLogo -getProperty:Deterministic -p:Configuration=Release | tr -d '[:space:]')
+          ContinuousIntegrationBuild: ${cib_values}
+          Deterministic: ${det_values}
           EOF
           echo "--- SHA256SUMS.txt"; cat "$sums"
           echo "--- BUILD-MANIFEST.txt"; cat nuget-packages/BUILD-MANIFEST.txt
@@ -710,7 +745,7 @@ jobs:
           name: nuget-packages
           path: ./nuget-packages/
           retention-days: 90
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # Verify the documentation builds cleanly BEFORE publishing the release —
   # initiative D8. Builds DocFX without deploying so a docs failure blocks

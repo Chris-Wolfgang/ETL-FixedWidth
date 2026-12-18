@@ -52,4 +52,13 @@ jobs:
             11.0.x
 
       - name: Run concurrency stress suite
-        run: dotnet test "$PROJ" -c Release --filter "Category=Concurrency"
+        shell: bash
+        run: |
+          # Fail when nothing ran: a renamed trait makes the filter match zero tests and
+          # dotnet test still exits 0.
+          LOG="$RUNNER_TEMP/concurrency-test.log"
+          dotnet test "$PROJ" -c Release --filter "Category=Concurrency" --logger "console;verbosity=normal" 2>&1 | tee "$LOG"
+          if grep -q "No test is available" "$LOG" || ! grep -qiE "total( tests)?:[[:space:]]*[1-9][0-9]*" "$LOG"; then
+            echo "::error::Zero tests ran - dotnet test exits 0 when nothing is discovered or the filter matches nothing."
+            exit 1
+          fi

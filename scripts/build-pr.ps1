@@ -45,6 +45,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $failed = @()
+# Test assemblies that ran on a coverage-collecting TFM (the coverage step's ledger).
+$ranCoverageAssemblies = @()
 
 function Write-Step($message) {
     Write-Host ""
@@ -136,6 +138,7 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
         }
     }
     else {
+        $srcHasProjects = @(Get-ChildItem -Path './src' -Recurse -File -Include '*.csproj','*.vbproj','*.fsproj' -ErrorAction SilentlyContinue).Count -gt 0
         foreach ($testProj in $testProjects) {
             Write-Host ""
             Write-Host "Testing: $($testProj.FullName)" -ForegroundColor White
@@ -152,16 +155,22 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
             $tfmRaw = ("$tfmRaw" -replace '^TargetFrameworks?[=:]\s*', '') -replace '\s', ''
 
             if (-not $tfmRaw) {
-                Write-Host "  No target frameworks found — skipping" -ForegroundColor Yellow
-                continue
+                # Mirrors pr.yaml: an evaluation that yields no TFM is an error, not a skip.
+                Write-Fail "  No target frameworks found for $($testProj.Name)"
+                $failed += "Tests ($($testProj.Name): no TFM)"
+                break
             }
 
             $frameworks = @($tfmRaw -split ';' |
                 Where-Object { $_ -match '^net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0|462|47|471|472|48|481|coreapp3\.1)$' })
 
-            if ($frameworks.Count -eq 0) {
-                Write-Host "  No compatible frameworks — skipping" -ForegroundColor Yellow
-                continue
+            # A TFM outside the allowlist runs no tests here or in any pr.yaml stage
+            # (Stage 2's allowlist matches this one), so it fails rather than skips.
+            $droppedFrameworks = @($tfmRaw -split ';' | Where-Object { $_ -and ($frameworks -notcontains $_) })
+            if ($droppedFrameworks.Count -gt 0) {
+                Write-Fail "  TFM(s) not covered by any gate: $($droppedFrameworks -join ', ') — add them to the allowlists in pr.yaml and this script"
+                $failed += "Tests ($($testProj.Name): uncovered TFM)"
+                break
             }
 
             # Only projects that really run tests: an AOT smoke executable or a
@@ -170,17 +179,26 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
             # Microsoft.NET.Test.Sdk's props, imported per TFM after restore, so
             # check it per framework and fall back to the PackageReference itself
             # (mirrors scripts/tfm-parity.ps1).
+            # Skip ONLY on an explicit <IsTestProject>false</IsTestProject> opt-out; a
+            # project with neither Test.Sdk nor the opt-out fails, as in pr.yaml.
             $isTestProject = $false
+            $optedOut = $false
             foreach ($fw in $frameworks) {
                 $isTest = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>$null |
                     Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
                 if (("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim() -ieq 'true') { $isTestProject = $true; break }
+                if (("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim() -ieq 'false') { $optedOut = $true; break }
                 $refs = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getItem:PackageReference 2>$null | Out-String)
                 if ($refs.Trim() -and ((ConvertFrom-Json $refs).Items.PackageReference | Where-Object { $_.Identity -ieq 'Microsoft.NET.Test.Sdk' })) { $isTestProject = $true; break }
             }
-            if (-not $isTestProject) {
-                Write-Host "  Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) — skipping dotnet test" -ForegroundColor Yellow
+            if ($optedOut) {
+                Write-Host "  Opted out of dotnet test (<IsTestProject>false</IsTestProject>) — skipping" -ForegroundColor Yellow
                 continue
+            }
+            if (-not $isTestProject) {
+                Write-Fail "  Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) and no explicit <IsTestProject>false</IsTestProject> opt-out"
+                $failed += "Tests ($($testProj.Name): not a test project)"
+                break
             }
 
             Write-Host "  Frameworks: $($frameworks -join ', ')"
@@ -223,9 +241,24 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
                     $failed += "Tests (${fw}: zero ran)"
                     break
                 }
+                if ($fw -match '^net([5-9]|[1-9][0-9]+)\.') {
+                    # Ledger for the coverage step: an assembly that ran with coverage
+                    # must have a cobertura file and a Summary.txt row (as pr.yaml).
+                    $asmName = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:AssemblyName 2>$null |
+                        Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
+                    $asmName = ("$asmName" -replace '^AssemblyName[=:]\s*', '').Trim()
+                    if ($asmName) { $ranCoverageAssemblies += $asmName }
+                }
             }
 
             if ($failed.Count -gt 0) { break }
+        }
+
+        if ($failed.Count -eq 0 -and $srcHasProjects -and $ranCoverageAssemblies.Count -eq 0) {
+            # Every tests/ project was skipped (opt-out) or ran only non-coverage TFMs:
+            # passing would skip the coverage gate on a green run.
+            Write-Fail "./src has projects but no test assembly ran with coverage — refusing to silently skip the coverage gate."
+            $failed += "Tests (none ran)"
         }
 
         if ($failed.Count -eq 0) {
@@ -242,17 +275,21 @@ if (-not $SkipTests -and -not $SkipCoverage -and $failed.Count -eq 0) {
 
     $coverageFiles = Get-ChildItem -Path TestResults -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue
 
-    if (-not $coverageFiles) {
-        Write-Host "No coverage files found — skipping"
+    if (-not $coverageFiles -and $ranCoverageAssemblies.Count -gt 0) {
+        # Mirrors pr.yaml Stage 1/2: tests ran with coverage but nothing was written.
+        Write-Fail "Tests ran but produced no coverage files — the coverage gate cannot be evaluated. Assemblies that ran: $(($ranCoverageAssemblies | Sort-Object -Unique) -join ', ')"
+        $failed += "Coverage"
+    }
+    elseif (-not $coverageFiles) {
+        Write-Host "No coverage files found and no test assembly ran with coverage — skipping"
+    }
+    elseif (-not (Restore-LocalTools)) {
+        # ReportGenerator is pinned in .config/dotnet-tools.json, exactly as pr.yaml
+        # uses it. Without it there is no report to read: fail and stop here.
+        Write-Fail "Could not restore the local tools (ReportGenerator) — coverage gate not evaluated"
+        $failed += "Coverage"
     }
     else {
-        # ReportGenerator is pinned in .config/dotnet-tools.json, exactly as pr.yaml
-        # uses it. Run it as a local tool: no global install, no PATH dependency, so
-        # it works from any shell or account that has `dotnet` on PATH.
-        if (-not (Restore-LocalTools)) {
-            $failed += "Coverage"
-        }
-
         dotnet reportgenerator `
             -reports:"TestResults/**/coverage.cobertura.xml" `
             -targetdir:"CoverageReport" `
@@ -300,6 +337,16 @@ if (-not $SkipTests -and -not $SkipCoverage -and $failed.Count -eq 0) {
                 }
             }
 
+            # Every test assembly that ran with coverage must have a row (as pr.yaml):
+            # a missing row means its coverage was never gated.
+            $summaryText = Get-Content "CoverageReport/Summary.txt" -Raw
+            foreach ($asm in ($ranCoverageAssemblies | Sort-Object -Unique)) {
+                if ($summaryText -notmatch "(?m)^$([regex]::Escape($asm))\s+\d") {
+                    Write-Fail "  $asm ran with coverage but has no row in Summary.txt — its coverage was not gated"
+                    $failedProjects += "$asm (no coverage row)"
+                }
+            }
+
             if ($matched -eq 0) {
                 # Mirror pr.yaml: a parser/format drift that matches zero modules
                 # must fail loudly, not silently pass the gate.
@@ -341,7 +388,7 @@ if (-not $SkipSecurity) {
             --file-format text `
             --output-file devskim-results.txt `
             --ignore-rule-ids DS176209 `
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**"
+            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json"
         # Mirror pr.yaml, where a non-zero exit fails the DevSkim step.
         $devskimExit = $LASTEXITCODE
         $devskimRan = ($devskimExit -eq 0)
@@ -355,13 +402,15 @@ if (-not $SkipSecurity) {
     }
     elseif (Test-Path "devskim-results.txt") {
         $results = Get-Content "devskim-results.txt" -Raw
-        if ($results -and $results -match '(?i)(error|critical|high)') {
+        # Fleet policy: ANY finding fails (mirrors pr.yaml). Match the finding-line shape
+        # "[<Severity>] DS<id>"; a severity-word match missed [Important]/[Moderate].
+        if ($results -and $results -cmatch '\[(Critical|Important|Moderate|BestPractice|ManualReview)\] DS[0-9]+') {
             Write-Host $results
             Write-Fail "DevSkim found security issues"
             $failed += "DevSkim"
         }
         else {
-            Write-Pass "No critical security issues found"
+            Write-Pass "No security issues found"
         }
         Remove-Item "devskim-results.txt" -ErrorAction SilentlyContinue
     }
