@@ -458,6 +458,9 @@ public sealed class FixedWidthMultiRecordExtractorTests
         var records = await extractor.ExtractAsync(sink, CancellationToken.None).ToListAsync();
 
         Assert.Equal(4, records.Count);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(4, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 

@@ -543,6 +543,9 @@ public sealed class FixedWidthBinaryExtractorTests
         var result = await extractor.ExtractAsync(sink, CancellationToken.None).ToListAsync();
 
         Assert.Single(result);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(1, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 
