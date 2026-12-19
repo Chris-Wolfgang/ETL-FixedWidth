@@ -97,6 +97,19 @@ public sealed class StageCorrectnessRegressionTests
 
 
     [Fact]
+    public async Task An_uncapped_loader_pulls_every_item_the_counting_source_has()
+    {
+        var source = new CountingSource();
+        using var loader = new FixedWidthLoader<Code>(new StringWriter(), new FixedWidthLoaderOptions());
+
+        await loader.LoadAsync(source.ItemsAsync());
+
+        Assert.Equal(CountingSource.Available, source.Pulled);
+    }
+
+
+
+    [Fact]
     public async Task A_binary_loader_capped_at_MaximumItemCount_pulls_exactly_that_many_items()
     {
         var source = new CountingSource();
@@ -269,31 +282,31 @@ public sealed class StageCorrectnessRegressionTests
 
     private sealed class CountingSource
     {
+        // Far more than any cap in these tests: a stage that ignored its cap would pull them all,
+        // which Pulled exposes. Bounded so the iterator can finish (no endless loop to flag).
+        public const int Available = 10;
+
+
+
         public int Pulled { get; private set; }
 
 
 
-        public async IAsyncEnumerable<Code> ItemsAsync()
+        public IAsyncEnumerable<Code> ItemsAsync() => CountAsync(static i => new Code { Name = "N" + i, Value = i });
+
+
+
+        public IAsyncEnumerable<BinaryCode> BinaryItemsAsync() => CountAsync(static i => new BinaryCode { Value = i });
+
+
+
+        private async IAsyncEnumerable<T> CountAsync<T>(Func<int, T> create)
         {
-            // Unbounded: a stage that ignored its cap would keep pulling, which Pulled exposes.
-            for (var i = 0; ; i++)
+            for (var i = 0; i < Available; i++)
             {
                 await Task.Yield();
                 Pulled++;
-                yield return new Code { Name = "N" + i, Value = i };
-            }
-        }
-
-
-
-        public async IAsyncEnumerable<BinaryCode> BinaryItemsAsync()
-        {
-            // Unbounded: a stage that ignored its cap would keep pulling, which Pulled exposes.
-            for (var i = 0; ; i++)
-            {
-                await Task.Yield();
-                Pulled++;
-                yield return new BinaryCode { Value = i };
+                yield return create(i);
             }
         }
     }
