@@ -39,13 +39,18 @@ public class FixedWidthStandaloneOptionsRecordTests
         {
             (new FixedWidthBinaryExtractorOptions().ReportingInterval, new FixedWidthBinaryExtractorOptions().MaximumItemCount, new FixedWidthBinaryExtractorOptions().SkipItemCount),
             (new FixedWidthMultiRecordExtractorOptions().ReportingInterval, new FixedWidthMultiRecordExtractorOptions().MaximumItemCount, new FixedWidthMultiRecordExtractorOptions().SkipItemCount),
-            (new FixedWidthBinaryLoaderOptions().ReportingInterval, new FixedWidthBinaryLoaderOptions().MaximumItemCount, new FixedWidthBinaryLoaderOptions().SkipItemCount),
         })
         {
             Assert.Equal(expectedExtractor.ReportingInterval, actualInterval);
             Assert.Equal(expectedExtractor.MaximumItemCount, actualMax);
             Assert.Equal(expectedExtractor.SkipItemCount, actualSkip);
         }
+
+        // The binary loader record follows LoaderOptions, not ExtractorOptions.
+        var binaryLoader = new FixedWidthBinaryLoaderOptions();
+        Assert.Equal(expectedLoader.ReportingInterval, binaryLoader.ReportingInterval);
+        Assert.Equal(expectedLoader.MaximumItemCount, binaryLoader.MaximumItemCount);
+        Assert.Equal(expectedLoader.SkipItemCount, binaryLoader.SkipItemCount);
 
         Assert.Same(expectedExtractor.ErrorPolicy, new FixedWidthBinaryExtractorOptions().ErrorPolicy);
         Assert.Same(expectedExtractor.ErrorPolicy, new FixedWidthMultiRecordExtractorOptions().ErrorPolicy);
