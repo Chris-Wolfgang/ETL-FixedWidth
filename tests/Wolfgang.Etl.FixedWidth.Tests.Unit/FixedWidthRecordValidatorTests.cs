@@ -48,7 +48,7 @@ public class FixedWidthRecordValidatorTests
 
 
     [Fact]
-    public async Task RecordValidator_Skip_drops_the_record_and_increments_skipped_count()
+    public async Task RecordValidator_Skip_drops_the_record_and_counts_it_as_rejected_not_skipped()
     {
         var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(await SerializeAsync(Source)), new FixedWidthExtractorOptions<PersonRecord>
         {
