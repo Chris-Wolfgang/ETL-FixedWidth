@@ -18,6 +18,12 @@ updates:
     ignore:
       - dependency-name: "xunit.runner.visualstudio"
         versions: [">= 2.5.0, < 3.0.0"]
+      # Wolfgang.Etl.FixedWidth.Analyzers is loaded by the compiler, so its Roslyn reference must not
+      # be newer than the compiler in the SDK that builds it (global.json): a newer one fails every
+      # build with CS9057 (#850 moved 5.12.0 -> 5.13.0 while SDK 11.0.100 ships the 5.12 compiler).
+      # Bump these by hand, together with the SDK, in the analyzer and unit-test projects.
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
+      - dependency-name: "Microsoft.CodeAnalysis.Analyzers"
 
   # Keep third-party GitHub Actions pinned in workflows up to date.
   - package-ecosystem: "github-actions"
