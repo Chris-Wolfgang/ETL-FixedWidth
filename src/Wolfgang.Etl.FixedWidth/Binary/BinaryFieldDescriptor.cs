@@ -128,10 +128,13 @@ internal sealed class BinaryFieldDescriptor
                 var encoded = encoding.GetBytes(text.PadRight(length));
                 if (encoded.Length != length)
                 {
-                    throw new InvalidOperationException
+                    throw new FieldOverflowException
                     (
                         $"Text field '{Property.Name}' encoded to {encoded.Length} bytes for a {length}-byte field; " +
-                        "binary records require a single-byte encoding for text fields."
+                        "binary records require a single-byte encoding for text fields.",
+                        Property.Name,
+                        length,
+                        encoded.Length
                     );
                 }
 
