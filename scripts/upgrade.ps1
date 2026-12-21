@@ -34,6 +34,10 @@
     Pass -Since <template commit> to supply the base by hand; placeholder-bearing files then
     stay in review because there are no recorded values to substitute.
 
+    This script is itself template-only, so it never updates its own copy. Before running it,
+    refresh it from the template first, for example:
+      gh api repos/Chris-Wolfgang/repo-template/contents/scripts/upgrade.ps1 -H "Accept: application/vnd.github.raw" > scripts/upgrade.ps1
+
 .PARAMETER Template
     owner/repo of the template. Default: the value stamped in .template-version, else
     Chris-Wolfgang/repo-template.
