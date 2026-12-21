@@ -194,19 +194,48 @@ jobs:
   changelog-check:
     name: "Changelog Fragment Check"
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
-      pull-requests: read   # read the PR's CURRENT labels (see PR_NUMBER below)
+      pull-requests: read   # read the PR's CURRENT labels and commits (see PR_NUMBER below)
       issues: read          # the labels endpoint is an issues endpoint
     steps:
+      - name: Skip only when every commit is Dependabot's
+        # A Dependabot PR's bumps (e.g. to a protected file) are legitimate, but the PR author
+        # stays dependabot[bot] whoever pushes later commits, so the author alone is not
+        # enough: a fix pushed onto the branch by anyone else gets checked as usual.
+        id: dependabot
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Capture first so a failed API call fails the step instead of reading as "no commits".
+          authors=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | (.author.login // "<no GitHub user>")')
+          if [ -z "$authors" ]; then
+            echo "::error::The commits API returned no commits for PR #$PR_NUMBER."
+            exit 1
+          fi
+          others=$( { grep -vxF 'dependabot[bot]' <<< "$authors" || true; } | sort -u | paste -sd, - )
+          if [ -z "$others" ]; then
+            echo "only=true" >> "$GITHUB_OUTPUT"
+            echo "Every commit in this Dependabot PR is Dependabot's - skipping."
+          else
+            echo "::notice::This Dependabot PR has commits by $others - checking it like any other PR."
+          fi
+
       - name: Checkout code
+        if: steps.dependabot.outputs.only != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Check for a changelog fragment
+        if: steps.dependabot.outputs.only != 'true'
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
