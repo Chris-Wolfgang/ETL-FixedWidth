@@ -70,7 +70,7 @@ files such as `Directory.Build.props` and `.config/dotnet-tools.json`.
 ### 4. Minimal permissions
 
 Every workflow declares a top-level `permissions:` block, normally `contents: read`, and grants
-anything more per job. zizmor (`actions-audit.yaml`, `workflow-security.yaml`) checks the workflows
+anything more per job. zizmor (`actions-audit.yaml`) checks the workflows
 for dangerous triggers, excessive permissions and unpinned actions; deliberate exceptions carry an
 inline `# zizmor: ignore[rule]` comment next to the flagged key.
 
