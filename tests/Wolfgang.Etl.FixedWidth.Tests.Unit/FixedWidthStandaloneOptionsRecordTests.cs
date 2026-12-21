@@ -9,7 +9,7 @@ namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 /// <see cref="FixedWidthMultiRecordExtractorOptions"/> carry the four shared stage settings themselves instead
 /// of deriving from the Abstractions base records: on net462 / net481 / netstandard2.0 a derived record's
 /// <c>&lt;Clone&gt;$</c> returns the base type, which breaks callers compiled against 0.12.0 that use a
-/// <c>with</c> expression. Deriving is scheduled for the 2026-12-15 wave (#373); until then these tests pin
+/// <c>with</c> expression. Deriving is tracked by #486 (not before 2027-01-15); until then these tests pin
 /// the standalone shape, the validation the base records would have done, and the projection the constructors
 /// hand to the base stage.
 /// </summary>

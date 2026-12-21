@@ -31,15 +31,15 @@ resharper_check_namespace_highlighting = none
 
 # S1133 ("remove this deprecated code someday") — every [Obsolete] member in this
 # project is a deliberate deprecation marker for the dated removal wave (#373,
-# not before 2026-12-15). The rule is wrong for the whole project until then.
+# not before 2027-01-15). The rule is wrong for the whole project until then.
 dotnet_diagnostic.S1133.severity = none
 
 # S3427 ("signature overlaps … default parameter value can't be used") — the
 # `= null` defaults on the (source, logger) / (source, options, logger)
 # constructors of these three files are redundant next to their sibling
 # overloads, but removing them rewrites recorded public signatures. The next
-# release ships with none, so they stay until the 2026-12-15 removal wave
-# (#495); delete these entries with them.
+# release ships with none, so they stay until the removal wave
+# (#495, not before 2027-01-15); delete these entries with them.
 [FixedWidthExtractor.cs]
 dotnet_diagnostic.S3427.severity = none
 
