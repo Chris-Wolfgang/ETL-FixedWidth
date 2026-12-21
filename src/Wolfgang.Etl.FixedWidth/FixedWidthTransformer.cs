@@ -54,10 +54,6 @@ public sealed class FixedWidthTransformer
 
     private readonly ILogger _logger;
 
-    private readonly IProgressTimer? _progressTimer;
-
-    private bool _progressTimerWired;
-
     private static Func<TSource, TDestination>? _propertyMapper;
 
 
@@ -106,20 +102,6 @@ public sealed class FixedWidthTransformer
     {
         _transform = transform ?? throw new ArgumentNullException(nameof(transform));
         _logger = logger ?? (ILogger)NullLogger.Instance;
-    }
-
-
-
-    // Test-only constructor that injects a deterministic progress timer.
-    internal FixedWidthTransformer
-    (
-        Func<TSource, TDestination> transform,
-        IProgressTimer timer,
-        ILogger<FixedWidthTransformer<TSource, TDestination>>? logger = null
-    )
-        : this(transform, logger)
-    {
-        _progressTimer = timer ?? throw new ArgumentNullException(nameof(timer));
     }
 
 
@@ -294,25 +276,6 @@ public sealed class FixedWidthTransformer
                 CurrentLineNumber = CurrentItemCount + CurrentSkippedItemCount
             }
         );
-    }
-
-
-
-    /// <inheritdoc/>
-    protected override IProgressTimer CreateProgressTimer(IProgress<FixedWidthReport> progress)
-    {
-        if (_progressTimer != null)
-        {
-            if (!_progressTimerWired)
-            {
-                _progressTimerWired = true;
-                _progressTimer.Elapsed += () => progress.Report(CreateProgressReport());
-            }
-
-            return _progressTimer;
-        }
-
-        return base.CreateProgressTimer(progress);
     }
 
 

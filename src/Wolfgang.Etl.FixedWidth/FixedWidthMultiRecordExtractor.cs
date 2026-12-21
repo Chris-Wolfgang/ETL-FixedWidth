@@ -77,9 +77,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     private readonly Encoding? _optionsEncoding;
     private readonly ILogger _logger;
     private TextReader? _reader;         // supplied directly (TextReader) or created from _stream at enumeration
-    private readonly IProgressTimer? _progressTimer;
     private readonly List<Rule> _rules = new();
-    private bool _progressTimerWired;
     private Rule? _fallback;
 
     // _currentLineNumber is read by CreateProgressReport on a Timer threadpool thread and
@@ -107,7 +105,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
     public FixedWidthMultiRecordExtractor(TextReader reader, ILogger<FixedWidthMultiRecordExtractor>? logger = null)
         : this(reader: reader ?? throw new ArgumentNullException(nameof(reader)), stream: null,
-               options: null, timer: null, logger: logger)
+               options: null, logger: logger)
     {
     }
 
@@ -130,7 +128,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         ILogger<FixedWidthMultiRecordExtractor>? logger = null
     )
         : this(reader: reader ?? throw new ArgumentNullException(nameof(reader)), stream: null,
-               options: options, timer: null, logger: logger)
+               options: options, logger: logger)
     {
     }
 
@@ -175,43 +173,13 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         ILogger<FixedWidthMultiRecordExtractor>? logger = null
     )
         : this(reader: null, stream: stream ?? throw new ArgumentNullException(nameof(stream)),
-               options: options, timer: null, logger: logger)
+               options: options, logger: logger)
     {
     }
 
 
 
-    // Test-only constructor that injects a deterministic progress timer.
-    internal FixedWidthMultiRecordExtractor
-    (
-        TextReader reader,
-        IProgressTimer timer,
-        ILogger<FixedWidthMultiRecordExtractor>? logger = null
-    )
-        : this(reader: reader ?? throw new ArgumentNullException(nameof(reader)), stream: null, options: null,
-               timer: timer ?? throw new ArgumentNullException(nameof(timer)), logger: logger)
-    {
-    }
-
-
-
-    // Stream-shaped counterpart of the timer-injecting constructor, so both input shapes are
-    // testable with a deterministic timer.
-    internal FixedWidthMultiRecordExtractor
-    (
-        Stream stream,
-        IProgressTimer timer,
-        FixedWidthMultiRecordExtractorOptions? options = null,
-        ILogger<FixedWidthMultiRecordExtractor>? logger = null
-    )
-        : this(reader: null, stream: stream ?? throw new ArgumentNullException(nameof(stream)), options: options,
-               timer: timer ?? throw new ArgumentNullException(nameof(timer)), logger: logger)
-    {
-    }
-
-
-
-    // The single initialization path. Every public and internal constructor delegates here, so
+    // The single initialization path. Every public constructor delegates here, so
     // there is exactly one place that assigns fields and one definition of each default.
     // Exactly one of reader / stream is non-null: each caller-facing constructor null-checks its
     // own source before delegating, so the ArgumentNullException names the parameter the caller
@@ -221,7 +189,6 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         TextReader? reader,
         Stream? stream,
         FixedWidthMultiRecordExtractorOptions? options,
-        IProgressTimer? timer,
         ILogger<FixedWidthMultiRecordExtractor>? logger
     )
         : base(options?.ToExtractorOptions())
@@ -248,7 +215,6 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         // retains ownership. A caller-supplied TextReader leaves this false.
         _ownsReader = stream is not null;
         _optionsEncoding = options?.Encoding;
-        _progressTimer = timer;
         _logger = logger ?? (ILogger)NullLogger.Instance;
     }
 
@@ -480,25 +446,6 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
                 CurrentLineNumber = Interlocked.Read(ref _currentLineNumber)
             }
         );
-    }
-
-
-
-    /// <inheritdoc/>
-    protected override IProgressTimer CreateProgressTimer(IProgress<FixedWidthReport> progress)
-    {
-        if (_progressTimer != null)
-        {
-            if (!_progressTimerWired)
-            {
-                _progressTimerWired = true;
-                _progressTimer.Elapsed += () => progress.Report(CreateProgressReport());
-            }
-
-            return _progressTimer;
-        }
-
-        return base.CreateProgressTimer(progress);
     }
 
 

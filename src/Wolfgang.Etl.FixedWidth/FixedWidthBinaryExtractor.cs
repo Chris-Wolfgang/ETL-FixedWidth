@@ -46,8 +46,6 @@ public sealed class FixedWidthBinaryExtractor<[DynamicallyAccessedMembers(Trimme
     private readonly Encoding? _optionsEncoding;
     private readonly ILogger _logger;
     private readonly BinaryRecordMap _map;
-    private readonly IProgressTimer? _progressTimer;
-    private bool _progressTimerWired;
     private long _currentRecordNumber;
 
 
@@ -98,21 +96,6 @@ public sealed class FixedWidthBinaryExtractor<[DynamicallyAccessedMembers(Trimme
         _optionsEncoding = options?.Encoding;
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _map = BinaryFieldMap.GetResult<TRecord>();
-    }
-
-
-
-    // Test-only constructor that injects a deterministic progress timer.
-    internal FixedWidthBinaryExtractor
-    (
-        Stream stream,
-        IProgressTimer timer,
-        FixedWidthBinaryExtractorOptions? options = null,
-        ILogger<FixedWidthBinaryExtractor<TRecord>>? logger = null
-    )
-        : this(stream, options, logger)
-    {
-        _progressTimer = timer ?? throw new ArgumentNullException(nameof(timer));
     }
 
 
@@ -296,24 +279,5 @@ public sealed class FixedWidthBinaryExtractor<[DynamicallyAccessedMembers(Trimme
                 CurrentLineNumber = Interlocked.Read(ref _currentRecordNumber)
             }
         );
-    }
-
-
-
-    /// <inheritdoc/>
-    protected override IProgressTimer CreateProgressTimer(IProgress<FixedWidthReport> progress)
-    {
-        if (_progressTimer != null)
-        {
-            if (!_progressTimerWired)
-            {
-                _progressTimerWired = true;
-                _progressTimer.Elapsed += () => progress.Report(CreateProgressReport());
-            }
-
-            return _progressTimer;
-        }
-
-        return base.CreateProgressTimer(progress);
     }
 }

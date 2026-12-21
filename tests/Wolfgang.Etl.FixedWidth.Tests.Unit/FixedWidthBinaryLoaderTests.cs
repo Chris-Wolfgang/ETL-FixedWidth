@@ -10,6 +10,7 @@ using Wolfgang.Etl.Abstractions;
 using Wolfgang.Etl.FixedWidth.Attributes;
 using Wolfgang.Etl.FixedWidth.Enums;
 using Xunit;
+using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -574,9 +575,10 @@ public sealed class FixedWidthBinaryLoaderTests
             new Account { AccountId = "B", TransactionCount = 2, Balance = 2m },
         };
         using var ms = new MemoryStream();
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
-        using var loader = new FixedWidthBinaryLoader<Account>(ms, timer, options: null);
+        using var loader = new FixedWidthBinaryLoader<Account>(ms, options: null);
+        loader.WithManualProgressTimer(timer);
 
         // The loader consumes the sequence internally; fire the timer from the source as each item flows.
         await loader.LoadAsync(Fired(accounts, timer), sink, CancellationToken.None);
@@ -588,32 +590,16 @@ public sealed class FixedWidthBinaryLoaderTests
 
 
 #pragma warning disable CS1998
-    private static async IAsyncEnumerable<Account> Fired(IEnumerable<Account> items, ManualProgressTimer timer)
+    private static async IAsyncEnumerable<Account> Fired(IEnumerable<Account> items, ManualProgressTimerCore timer)
     {
         foreach (var item in items)
         {
             yield return item;
-            timer.Fire();
+            timer.Tick();
         }
     }
 #pragma warning restore CS1998
 
-
-
-    [Fact]
-    public void Constructor_when_internal_timer_overload_takes_a_trailing_logger_constructs()
-    {
-        // Rule 6: the logger is last on internal constructors too. This overload previously took
-        // a timer but no logger, so a test could inject one or the other, never both.
-        using var sut = new FixedWidthBinaryLoader<Account>
-        (
-            new MemoryStream(),
-            new ManualProgressTimer(),
-            logger: null
-        , options: null);
-
-        Assert.NotNull(sut);
-    }
 
 
     private static Account[] ThreeAccounts() => new[]

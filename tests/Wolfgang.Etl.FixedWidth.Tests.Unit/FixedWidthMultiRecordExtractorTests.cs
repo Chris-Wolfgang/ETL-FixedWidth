@@ -10,6 +10,7 @@ using Wolfgang.Etl.Abstractions;
 using Wolfgang.Etl.FixedWidth.Attributes;
 using Wolfgang.Etl.FixedWidth.Enums;
 using Xunit;
+using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -392,16 +393,17 @@ public sealed class FixedWidthMultiRecordExtractorTests
     [Fact]
     public async Task ExtractAsync_reports_progress_via_the_injected_timer()
     {
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
-        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(SampleFile), timer)
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(SampleFile))
             .When(l => l[0] == 'H', typeof(HeaderRecord))
             .When(l => l[0] == 'D', typeof(DetailRecord))
             .When(l => l[0] == 'T', typeof(TrailerRecord));
+        extractor.WithManualProgressTimer(timer);
 
         await foreach (var _ in extractor.ExtractAsync(sink, CancellationToken.None))
         {
-            timer.Fire();
+            timer.Tick();
         }
 
         Assert.NotEmpty(sink.Reports);
@@ -413,39 +415,22 @@ public sealed class FixedWidthMultiRecordExtractorTests
     [Fact]
     public async Task ExtractAsync_from_Stream_reports_progress_via_the_injected_timer()
     {
-        // The Stream shape previously had no timer-injecting constructor, so only the TextReader
-        // shape was testable with a deterministic timer.
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(SampleFile));
-        using var extractor = new FixedWidthMultiRecordExtractor(stream, timer, options: null)
+        using var extractor = new FixedWidthMultiRecordExtractor(stream, options: null)
             .When(l => l[0] == 'H', typeof(HeaderRecord))
             .When(l => l[0] == 'D', typeof(DetailRecord))
             .When(l => l[0] == 'T', typeof(TrailerRecord));
+        extractor.WithManualProgressTimer(timer);
 
         await foreach (var _ in extractor.ExtractAsync(sink, CancellationToken.None))
         {
-            timer.Fire();
+            timer.Tick();
         }
 
         Assert.NotEmpty(sink.Reports);
         Assert.Equal(4, (int)sink.Reports.Max(r => r.CurrentItemCount));
-    }
-
-
-    [Fact]
-    public void Constructor_when_internal_timer_overload_takes_a_trailing_logger_constructs()
-    {
-        // Rule 6: the logger is last on internal constructors too. This overload previously took
-        // no logger at all.
-        using var extractor = new FixedWidthMultiRecordExtractor
-        (
-            new StringReader(SampleFile),
-            new ManualProgressTimer(),
-            logger: null
-        );
-
-        Assert.NotNull(extractor);
     }
 
 

@@ -76,46 +76,6 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void Extractor_reader_timer_ctor_when_reader_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthExtractor<PersonRecord>((TextReader)null!, new ManualProgressTimer()));
-
-        Assert.Equal("reader", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Extractor_reader_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthExtractor<PersonRecord>(NewReader(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Extractor_stream_timer_ctor_when_stream_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthExtractor<PersonRecord>((Stream)null!, new ManualProgressTimer()));
-
-        Assert.Equal("stream", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Extractor_stream_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthExtractor<PersonRecord>(NewStream(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void Extractor_reader_ctor_accepts_a_null_logger()
     {
         using var sut = new FixedWidthExtractor<PersonRecord>(NewReader(), logger: null);
@@ -129,26 +89,6 @@ public class ConstructorArgumentTests
     public void Extractor_stream_ctor_accepts_null_options_and_logger()
     {
         using var sut = new FixedWidthExtractor<PersonRecord>(NewStream(), options: null, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void Extractor_reader_timer_ctor_accepts_a_null_logger()
-    {
-        using var sut = new FixedWidthExtractor<PersonRecord>(NewReader(), new ManualProgressTimer(), logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void Extractor_stream_timer_ctor_accepts_null_options_and_logger()
-    {
-        using var sut = new FixedWidthExtractor<PersonRecord>(NewStream(), new ManualProgressTimer(), options: null, logger: null);
 
         Assert.NotNull(sut);
     }
@@ -180,46 +120,6 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void Loader_writer_timer_ctor_when_writer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthLoader<PersonRecord>((TextWriter)null!, new ManualProgressTimer()));
-
-        Assert.Equal("writer", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Loader_writer_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthLoader<PersonRecord>(NewWriter(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Loader_stream_timer_ctor_when_stream_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthLoader<PersonRecord>((Stream)null!, new ManualProgressTimer()));
-
-        Assert.Equal("stream", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Loader_stream_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthLoader<PersonRecord>(NewStream(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void Loader_writer_ctor_accepts_a_null_logger()
     {
         using var sut = new FixedWidthLoader<PersonRecord>(NewWriter(), logger: null);
@@ -233,26 +133,6 @@ public class ConstructorArgumentTests
     public void Loader_stream_ctor_accepts_null_options_and_logger()
     {
         using var sut = new FixedWidthLoader<PersonRecord>(NewStream(), options: null, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void LoaderConstructor_when_writer_timer_and_null_logger_constructs()
-    {
-        using var sut = new FixedWidthLoader<PersonRecord>(NewWriter(), new ManualProgressTimer(), logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void Loader_stream_timer_ctor_accepts_null_options_and_logger()
-    {
-        using var sut = new FixedWidthLoader<PersonRecord>(NewStream(), new ManualProgressTimer(), options: null, logger: null);
 
         Assert.NotNull(sut);
     }
@@ -284,46 +164,6 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void MultiRecord_reader_timer_ctor_when_reader_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthMultiRecordExtractor((TextReader)null!, new ManualProgressTimer()));
-
-        Assert.Equal("reader", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void MultiRecord_reader_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthMultiRecordExtractor(NewReader(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void MultiRecord_stream_timer_ctor_when_stream_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthMultiRecordExtractor((Stream)null!, new ManualProgressTimer()));
-
-        Assert.Equal("stream", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void MultiRecord_stream_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthMultiRecordExtractor(NewStream(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void MultiRecordConstructor_when_reader_and_null_logger_constructs()
     {
         using var sut = new FixedWidthMultiRecordExtractor(NewReader(), logger: null);
@@ -337,26 +177,6 @@ public class ConstructorArgumentTests
     public void MultiRecordConstructor_when_stream_with_null_options_and_logger_constructs()
     {
         using var sut = new FixedWidthMultiRecordExtractor(NewStream(), options: null, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void MultiRecordConstructor_when_reader_timer_and_null_logger_constructs()
-    {
-        using var sut = new FixedWidthMultiRecordExtractor(NewReader(), new ManualProgressTimer(), logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void MultiRecordConstructor_when_stream_timer_with_null_options_and_logger_constructs()
-    {
-        using var sut = new FixedWidthMultiRecordExtractor(NewStream(), new ManualProgressTimer(), options: null, logger: null);
 
         Assert.NotNull(sut);
     }
@@ -422,29 +242,9 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void BinaryExtractor_stream_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryExtractor<BinaryAccount>(NewStream(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void BinaryExtractor_stream_ctor_accepts_null_options_and_logger()
     {
         using var sut = new FixedWidthBinaryExtractor<BinaryAccount>(NewStream(), options: null, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void BinaryExtractor_stream_timer_ctor_accepts_null_options_and_logger()
-    {
-        using var sut = new FixedWidthBinaryExtractor<BinaryAccount>(NewStream(), new ManualProgressTimer(), options: null, logger: null);
 
         Assert.NotNull(sut);
     }
@@ -462,29 +262,9 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void BinaryLoader_stream_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryLoader<BinaryAccount>(NewStream(), (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void BinaryLoader_stream_ctor_accepts_null_options_and_logger()
     {
         using var sut = new FixedWidthBinaryLoader<BinaryAccount>(NewStream(), options: null, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void BinaryLoader_stream_timer_ctor_accepts_null_options_and_logger()
-    {
-        using var sut = new FixedWidthBinaryLoader<BinaryAccount>(NewStream(), new ManualProgressTimer(), options: null, logger: null);
 
         Assert.NotNull(sut);
     }
@@ -506,39 +286,9 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void Transformer_timer_ctor_when_transform_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthTransformer<PersonRecord, PersonRecord>(null!, new ManualProgressTimer()));
-
-        Assert.Equal("transform", ex.ParamName);
-    }
-
-
-
-    [Fact]
-    public void Transformer_timer_ctor_when_timer_is_null_throws()
-    {
-        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthTransformer<PersonRecord, PersonRecord>(r => r, (IProgressTimer)null!));
-
-        Assert.Equal("timer", ex.ParamName);
-    }
-
-
-
-    [Fact]
     public void TransformerConstructor_when_logger_is_null_constructs()
     {
         var sut = new FixedWidthTransformer<PersonRecord, PersonRecord>(r => r, logger: null);
-
-        Assert.NotNull(sut);
-    }
-
-
-
-    [Fact]
-    public void TransformerConstructor_when_timer_and_null_logger_constructs()
-    {
-        var sut = new FixedWidthTransformer<PersonRecord, PersonRecord>(r => r, new ManualProgressTimer(), logger: null);
 
         Assert.NotNull(sut);
     }
@@ -611,7 +361,7 @@ public class ConstructorArgumentTests
     [Fact]
     public void Extractor_private_core_when_both_sources_are_null_throws()
     {
-        AssertBothNullSourcesThrow(typeof(FixedWidthExtractor<PersonRecord>), 6);
+        AssertBothNullSourcesThrow(typeof(FixedWidthExtractor<PersonRecord>), 5);
     }
 
 
@@ -619,7 +369,7 @@ public class ConstructorArgumentTests
     [Fact]
     public void Loader_private_core_when_both_sources_are_null_throws()
     {
-        AssertBothNullSourcesThrow(typeof(FixedWidthLoader<PersonRecord>), 6);
+        AssertBothNullSourcesThrow(typeof(FixedWidthLoader<PersonRecord>), 5);
     }
 
 
@@ -627,7 +377,7 @@ public class ConstructorArgumentTests
     [Fact]
     public void MultiRecord_private_core_when_both_sources_are_null_throws()
     {
-        AssertBothNullSourcesThrow(typeof(FixedWidthMultiRecordExtractor), 5);
+        AssertBothNullSourcesThrow(typeof(FixedWidthMultiRecordExtractor), 4);
     }
 
 

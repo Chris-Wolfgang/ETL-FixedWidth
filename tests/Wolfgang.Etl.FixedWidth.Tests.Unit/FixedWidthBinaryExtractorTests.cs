@@ -12,6 +12,7 @@ using Wolfgang.Etl.FixedWidth.Binary;
 using Wolfgang.Etl.FixedWidth.Enums;
 using Wolfgang.Etl.FixedWidth.Exceptions;
 using Xunit;
+using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -550,13 +551,14 @@ public sealed class FixedWidthBinaryExtractorTests
     public async Task ExtractAsync_reports_progress_via_the_injected_timer()
     {
         var data = Concat(Record("A", 1, Balance1234_56), Record("B", 2, Balance1234_56));
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
-        using var extractor = new FixedWidthBinaryExtractor<Account>(new MemoryStream(data), timer, options: null);
+        using var extractor = new FixedWidthBinaryExtractor<Account>(new MemoryStream(data), options: null);
+        extractor.WithManualProgressTimer(timer);
 
         await foreach (var _ in extractor.ExtractAsync(sink, CancellationToken.None))
         {
-            timer.Fire();
+            timer.Tick();
         }
 
         Assert.NotEmpty(sink.Reports);
@@ -853,22 +855,6 @@ public sealed class FixedWidthBinaryExtractorTests
         Assert.Equal(1234.56, record.Amount, 2);
     }
 
-
-
-    [Fact]
-    public void Constructor_when_internal_timer_overload_takes_a_trailing_logger_constructs()
-    {
-        // Rule 6: the logger is last on internal constructors too. This overload previously took
-        // a timer but no logger, so a test could inject one or the other, never both.
-        using var sut = new FixedWidthBinaryExtractor<Account>
-        (
-            new MemoryStream(Concat(Record("A", 1, Balance1234_56))),
-            new ManualProgressTimer(),
-            logger: null
-        , options: null);
-
-        Assert.NotNull(sut);
-    }
 
 
     private sealed class CollectingProgress : IProgress<FixedWidthReport>
