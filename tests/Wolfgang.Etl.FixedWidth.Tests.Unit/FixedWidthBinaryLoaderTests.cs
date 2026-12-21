@@ -562,6 +562,9 @@ public sealed class FixedWidthBinaryLoaderTests
         await loader.LoadAsync(ToAsync(accounts), sink, CancellationToken.None);
 
         Assert.Equal(17, ms.Length);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(1, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 

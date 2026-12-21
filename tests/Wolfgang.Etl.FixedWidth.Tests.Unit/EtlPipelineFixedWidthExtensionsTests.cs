@@ -38,7 +38,8 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
         }
         catch (IOException)
         {
-            // Best-effort cleanup; a leaked handle would surface as its own test failure.
+            // Best-effort cleanup only. A leaked handle is caught by the exclusive-open checks in the
+            // file-handle release tests (AssertReleased), not here: this catch would swallow it.
         }
     }
 
@@ -121,7 +122,7 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     public async Task Extractor_from_existing_instance_runs_and_is_not_disposed_by_the_pipeline()
     {
         using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
-        var extractor = new FixedWidthExtractor<PersonRecord>(reader);
+        using var extractor = new FixedWidthExtractor<PersonRecord>(reader);
         using var targetWriter = new StringWriter();
 
         await EtlPipeline
@@ -132,8 +133,11 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
         Assert.Equal("Alice     Smith     030", Normalize(targetWriter.ToString()).TrimEnd('\n'));
 
-        // The caller still owns the reader — it must remain usable.
-        Assert.True(reader.BaseStream.CanRead);
+        // The caller still owns the extractor: running it again must not throw ObjectDisposedException.
+        // (The reader is already at its end, so the second run yields nothing.)
+        var secondRun = await ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None));
+
+        Assert.Empty(secondRun);
     }
 
 
@@ -262,13 +266,24 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     {
         var source = WriteTempFile("dry.txt", Content(("Alice", "Smith", 30)));
         var target = Path.Combine(_tempDir, "dry-out.txt");
+        var valueCalls = 0;
+        var headerCalls = 0;
 
         await EtlPipeline
             .Create()
             .FixedWidthExtractor<PersonRecord>(source)
             .FixedWidthLoader<PersonRecord>(target)
-            .ValueConverter(FixedWidthConverter.Strict)
-            .HeaderConverter(FixedWidthConverter.StrictHeader)
+            .WriteHeader(true)
+            .ValueConverter((value, context) =>
+            {
+                valueCalls++;
+                return FixedWidthConverter.Strict(value, context);
+            })
+            .HeaderConverter((header, context) =>
+            {
+                headerCalls++;
+                return FixedWidthConverter.StrictHeader(header, context);
+            })
             .FieldSeparator(null)
             .FieldDelimiter(null)
             .IsDryRun(true)
@@ -276,6 +291,10 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
         // A dry run validates but writes nothing — the file is created empty.
         Assert.Equal(string.Empty, File.ReadAllText(target));
+
+        // The configured converters, not the defaults, did the validation.
+        Assert.Equal(3, valueCalls);
+        Assert.Equal(3, headerCalls);
     }
 
 
@@ -335,17 +354,13 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
             .FixedWidthLoader<PersonRecord>(target)
             .RunAsync();
 
-        // A locked file would throw IOException here.
-        File.Delete(source);
-        File.Delete(target);
-
-        Assert.False(File.Exists(source));
-        Assert.False(File.Exists(target));
+        AssertReleased(source);
+        AssertReleased(target);
     }
 
 
     [Fact]
-    public async Task Path_based_source_releases_its_file_handle_after_a_faulted_run()
+    public async Task Path_based_source_and_sink_release_their_file_handles_after_a_faulted_run()
     {
         var source = WriteTempFile("fault.txt", Content(("Alice", "Smith", 30)));
         var target = Path.Combine(_tempDir, "fault-out.txt");
@@ -359,9 +374,9 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => run);
 
-        // The reader must have been disposed even though the pipeline threw.
-        File.Delete(source);
-        Assert.False(File.Exists(source));
+        // Both the reader and the eagerly opened writer must be released even though the pipeline threw.
+        AssertReleased(source);
+        AssertReleased(target);
     }
 
 
@@ -524,6 +539,19 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
 
     private static PersonRecord ThrowBoom(PersonRecord _) => throw new InvalidOperationException("boom");
+
+
+    // An exclusive open (FileShare.None) fails with IOException on every OS while any other handle to
+    // the file is still open, unlike File.Delete, which succeeds on an open file on Linux and macOS.
+    private static void AssertReleased(string path)
+    {
+        var exception = Record.Exception(() =>
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        });
+
+        Assert.Null(exception);
+    }
 
 
     private string WriteTempFile(string name, string content)

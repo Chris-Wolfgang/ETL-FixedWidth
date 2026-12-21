@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Wolfgang.Etl.Abstractions;
 using Wolfgang.Etl.FixedWidth.Attributes;
 using Wolfgang.Etl.FixedWidth.Enums;
@@ -48,6 +50,28 @@ public class ConstructorArgumentTests
     private static StringReader NewReader() => new StringReader(string.Empty);
 
     private static StringWriter NewWriter() => new StringWriter();
+
+
+
+#pragma warning disable CS1998 // async iterator with no await: yields an in-memory record
+    private static async IAsyncEnumerable<PersonRecord> ToAsync(PersonRecord record)
+    {
+        yield return record;
+    }
+#pragma warning restore CS1998
+
+
+
+    private static async Task<List<PersonRecord>> ToListAsync(IAsyncEnumerable<PersonRecord> source)
+    {
+        var list = new List<PersonRecord>();
+        await foreach (var item in source.ConfigureAwait(false))
+        {
+            list.Add(item);
+        }
+
+        return list;
+    }
 
 
 
@@ -422,6 +446,16 @@ public class ConstructorArgumentTests
 
 
     [Fact]
+    public void BinaryExtractor_stream_timer_ctor_when_stream_is_null_throws()
+    {
+        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryExtractor<BinaryAccount>((Stream)null!, new ManualProgressTimer()));
+
+        Assert.Equal("stream", ex.ParamName);
+    }
+
+
+
+    [Fact]
     public void BinaryExtractor_stream_timer_ctor_when_timer_is_null_throws()
     {
         var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryExtractor<BinaryAccount>(NewStream(), (IProgressTimer)null!));
@@ -455,6 +489,16 @@ public class ConstructorArgumentTests
     public void BinaryLoader_stream_ctor_when_stream_is_null_throws()
     {
         var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryLoader<BinaryAccount>(null!, options: null));
+
+        Assert.Equal("stream", ex.ParamName);
+    }
+
+
+
+    [Fact]
+    public void BinaryLoader_stream_timer_ctor_when_stream_is_null_throws()
+    {
+        var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryLoader<BinaryAccount>((Stream)null!, new ManualProgressTimer()));
 
         Assert.Equal("stream", ex.ParamName);
     }
@@ -722,27 +766,53 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void ObsoleteConstructors_when_given_an_encoding_apply_it()
+    public async Task ObsoleteConstructors_when_given_an_encoding_apply_it()
     {
-        using var extractor = new FixedWidthExtractor<PersonRecord>(NewStream(), Encoding.Unicode);
-        using var loader = new FixedWidthLoader<PersonRecord>(NewStream(), Encoding.Unicode);
+        var person = new PersonRecord { FirstName = "Alice", LastName = "Smith", Age = 30 };
+        using var target = NewStream();
 
-        Assert.NotNull(extractor);
-        Assert.NotNull(loader);
+        using (var loader = new FixedWidthLoader<PersonRecord>(target, Encoding.Unicode))
+        {
+            await loader.LoadAsync(ToAsync(person));
+        }
+
+        // UTF-16LE writes a zero high byte after each ASCII character, which UTF-8 never does.
+        var bytes = target.ToArray();
+        Assert.Contains((byte)0, bytes);
+        var text = Encoding.Unicode.GetString(bytes).TrimStart('\uFEFF');
+        Assert.StartsWith("Alice     Smith     030", text, StringComparison.Ordinal);
+
+        using var extractor = new FixedWidthExtractor<PersonRecord>(new MemoryStream(bytes), Encoding.Unicode);
+        var records = await ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None));
+
+        Assert.Equal(person, Assert.Single(records));
     }
 
 
 
     [Fact]
-    public void ObsoleteConstructors_when_encoding_is_null_use_the_default()
+    public async Task ObsoleteConstructors_when_encoding_is_null_use_the_default()
     {
         // The removed constructors declared Encoding? encoding = null, so null was a legal value
         // meaning "use the default" - it must not produce an options record with a null Encoding.
-        using var extractor = new FixedWidthExtractor<PersonRecord>(NewStream(), (Encoding)null!);
-        using var loader = new FixedWidthLoader<PersonRecord>(NewStream(), (Encoding)null!);
+        var person = new PersonRecord { FirstName = "Alice", LastName = "Smith", Age = 30 };
+        using var target = NewStream();
 
-        Assert.NotNull(extractor);
-        Assert.NotNull(loader);
+        using (var loader = new FixedWidthLoader<PersonRecord>(target, (Encoding)null!))
+        {
+            await loader.LoadAsync(ToAsync(person));
+        }
+
+        // The default is UTF-8: no zero bytes (which UTF-16 would write for ASCII text), and the
+        // text decodes as UTF-8 once any preamble is dropped.
+        var bytes = target.ToArray();
+        Assert.DoesNotContain((byte)0, bytes);
+        Assert.StartsWith("Alice     Smith     030", Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'), StringComparison.Ordinal);
+
+        using var extractor = new FixedWidthExtractor<PersonRecord>(new MemoryStream(bytes), (Encoding)null!);
+        var records = await ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None));
+
+        Assert.Equal(person, Assert.Single(records));
     }
 
 
