@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797636797893,
+  "lastUpdate": 1797866029407,
   "repoUrl": "https://github.com/Chris-Wolfgang/ETL-FixedWidth",
   "entries": {
     "BenchmarkDotNet": [
@@ -16608,6 +16608,222 @@ window.BENCHMARK_DATA = {
             "value": 286660305.8333333,
             "unit": "ns",
             "range": "± 997951.1245058965"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com",
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3f8cb7c2fe12856ee71e7a344fbcf89b032e4048",
+          "message": "refactor: retire per-component progress-timer plumbing (TestKit timer harness) (#866)\n\nTestKit's ManualProgressTimerCore + WithManualProgressTimer(...) drive the\nbase classes' internal timer-core seam directly, so the stages no longer\nneed their own timer-injection path. Retired on FixedWidthExtractor,\nFixedWidthLoader, FixedWidthMultiRecordExtractor, FixedWidthBinaryExtractor,\nFixedWidthBinaryLoader and FixedWidthTransformer:\n\n- the internal (..., IProgressTimer timer, ...) constructors\n- the private IProgressTimer? _progressTimer field and _progressTimerWired flag\n- the timer parameter of the private initialization cores\n- the protected override CreateProgressTimer(...)\n\nThe base class's default CreateProgressTimer is inherited, so runtime\nbehaviour is unchanged. The two public-API-tracked overrides (FixedWidthExtractor\nand FixedWidthLoader) move from PublicAPI.Shipped.txt to PublicAPI.Unshipped.txt\nas *REMOVED* entries.\n\nTests: the progress-tick tests now use ManualProgressTimerCore and\nWithManualProgressTimer; tests that only exercised the removed constructors\nare deleted with them; the logging tests construct through the public\nconstructors. docs/review/flows.md no longer describes the injected timer.\n\nRefs Chris-Wolfgang/ETL-Abstractions#352\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-21T10:04:28-05:00",
+          "tree_id": "a652ab1d9d41524c929a9efd969b488cd2a45e1c",
+          "url": "https://github.com/Chris-Wolfgang/ETL-FixedWidth/commit/3f8cb7c2fe12856ee71e7a344fbcf89b032e4048"
+        },
+        "date": 1797866025370,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.DateTimeBenchmarks.Extract_Memory(RecordCount: 10000)",
+            "value": 2070245.5638020833,
+            "unit": "ns",
+            "range": "± 33706.9927764389"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.DateTimeBenchmarks.Load_Memory(RecordCount: 10000)",
+            "value": 2017170.3580729167,
+            "unit": "ns",
+            "range": "± 43964.79349711792"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 1000)",
+            "value": 186667.78369140625,
+            "unit": "ns",
+            "range": "± 3976.397928166206"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 1000)",
+            "value": 276112.244140625,
+            "unit": "ns",
+            "range": "± 15484.363485589136"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 1000)",
+            "value": 203046.35709635416,
+            "unit": "ns",
+            "range": "± 2545.368362487398"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 1000)",
+            "value": 279695.2373046875,
+            "unit": "ns",
+            "range": "± 2295.7667230567977"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 10000)",
+            "value": 1934627.7141927083,
+            "unit": "ns",
+            "range": "± 77443.02867257332"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 10000)",
+            "value": 1962107.5807291667,
+            "unit": "ns",
+            "range": "± 23967.12657729808"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 10000)",
+            "value": 2112485.3385416665,
+            "unit": "ns",
+            "range": "± 15279.043727588894"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 10000)",
+            "value": 2025466.4231770833,
+            "unit": "ns",
+            "range": "± 144723.11364491112"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_TextReader(RecordCount: 100000)",
+            "value": 18942226.010416668,
+            "unit": "ns",
+            "range": "± 371222.841803984"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.Memory_Stream(RecordCount: 100000)",
+            "value": 20422755.916666668,
+            "unit": "ns",
+            "range": "± 913869.2336802399"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_TextReader_1KB(RecordCount: 100000)",
+            "value": 20830221.78125,
+            "unit": "ns",
+            "range": "± 89165.1969966761"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.ExtractorBenchmarks.File_Stream_64KB(RecordCount: 100000)",
+            "value": 19420631.697916668,
+            "unit": "ns",
+            "range": "± 1216377.209826093"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 1000)",
+            "value": 149489.3145751953,
+            "unit": "ns",
+            "range": "± 1458.8313948034736"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 1000)",
+            "value": 255679.00146484375,
+            "unit": "ns",
+            "range": "± 4786.001751103815"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 1000)",
+            "value": 287638.28011067706,
+            "unit": "ns",
+            "range": "± 5856.497418077483"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 1000)",
+            "value": 350270.64501953125,
+            "unit": "ns",
+            "range": "± 14915.370960328488"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 10000)",
+            "value": 2428782.8346354165,
+            "unit": "ns",
+            "range": "± 15848.10767833611"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 10000)",
+            "value": 1940988.078125,
+            "unit": "ns",
+            "range": "± 97029.95193377095"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 10000)",
+            "value": 2755888.6822916665,
+            "unit": "ns",
+            "range": "± 149562.47725210272"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 10000)",
+            "value": 2167507.875,
+            "unit": "ns",
+            "range": "± 107068.62680296977"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_TextWriter(RecordCount: 100000)",
+            "value": 19360918.645833332,
+            "unit": "ns",
+            "range": "± 679708.9119007713"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.Memory_Stream(RecordCount: 100000)",
+            "value": 19379131.385416668,
+            "unit": "ns",
+            "range": "± 1907211.4385969418"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_TextWriter_1KB(RecordCount: 100000)",
+            "value": 25921329.666666668,
+            "unit": "ns",
+            "range": "± 855595.199520279"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.LoaderBenchmarks.File_Stream_64KB(RecordCount: 100000)",
+            "value": 18245683.989583332,
+            "unit": "ns",
+            "range": "± 604746.7608708002"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 0)",
+            "value": 274167.1201171875,
+            "unit": "ns",
+            "range": "± 2417.6172111380934"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1)",
+            "value": 275412.3313802083,
+            "unit": "ns",
+            "range": "± 2122.07972621829"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1000)",
+            "value": 513795.86328125,
+            "unit": "ns",
+            "range": "± 2378.3416480600276"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 10000)",
+            "value": 2242718.7669270835,
+            "unit": "ns",
+            "range": "± 21456.407381844285"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 100000)",
+            "value": 20212225.020833332,
+            "unit": "ns",
+            "range": "± 169587.7632238537"
+          },
+          {
+            "name": "Wolfgang.Etl.FixedWidth.Benchmarks.PeakMemoryBenchmarks.Extract_PeakMemory(RecordCount: 1000000)",
+            "value": 201281073,
+            "unit": "ns",
+            "range": "± 14035904.168679332"
           }
         ]
       }
