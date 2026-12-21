@@ -39,25 +39,18 @@ internal static class FixedWidthLineParser
     {
         var descriptors = fieldMap.Descriptors;
         var hasDelimiter = !string.IsNullOrEmpty(fieldDelimiter);
-        var currentPosition = 0;
         var nextColumnIndex = 0;
 
         for (var i = 0; i < descriptors.Count; i++)
         {
             var descriptor = descriptors[i];
-            WriteGapDelimiters(writer, descriptor, fieldDelimiter, hasDelimiter, ref nextColumnIndex);
-
-            if (descriptor.Start > currentPosition)
-            {
-                WritePadding(writer, ' ', descriptor.Start - currentPosition);
-            }
-
+            WriteSkippedColumns(writer, fieldMap, descriptor.AbsoluteColumnIndex, fieldDelimiter, hasDelimiter, ' ', ref nextColumnIndex);
+            WriteColumnDelimiter(writer, fieldDelimiter, hasDelimiter, nextColumnIndex);
             WriteFieldSegment(writer, record, descriptor, converter);
-            currentPosition = descriptor.Start + descriptor.Attribute.Length;
+            nextColumnIndex++;
         }
 
-        WriteTrailingDelimiters(writer, fieldMap, fieldDelimiter, hasDelimiter, nextColumnIndex);
-        WriteTrailingPadding(writer, fieldMap, currentPosition, ' ');
+        WriteSkippedColumns(writer, fieldMap, fieldMap.TotalColumnCount, fieldDelimiter, hasDelimiter, ' ', ref nextColumnIndex);
     }
 
 
@@ -78,25 +71,18 @@ internal static class FixedWidthLineParser
     {
         var descriptors = fieldMap.Descriptors;
         var hasDelimiter = !string.IsNullOrEmpty(fieldDelimiter);
-        var currentPosition = 0;
         var nextColumnIndex = 0;
 
         for (var i = 0; i < descriptors.Count; i++)
         {
             var descriptor = descriptors[i];
-            WriteGapDelimiters(writer, descriptor, fieldDelimiter, hasDelimiter, ref nextColumnIndex);
-
-            if (descriptor.Start > currentPosition)
-            {
-                WritePadding(writer, ' ', descriptor.Start - currentPosition);
-            }
-
+            WriteSkippedColumns(writer, fieldMap, descriptor.AbsoluteColumnIndex, fieldDelimiter, hasDelimiter, ' ', ref nextColumnIndex);
+            WriteColumnDelimiter(writer, fieldDelimiter, hasDelimiter, nextColumnIndex);
             WriteHeaderSegmentTo(writer, descriptor, headerConverter);
-            currentPosition = descriptor.Start + descriptor.Attribute.Length;
+            nextColumnIndex++;
         }
 
-        WriteTrailingDelimiters(writer, fieldMap, fieldDelimiter, hasDelimiter, nextColumnIndex);
-        WriteTrailingPadding(writer, fieldMap, currentPosition, ' ');
+        WriteSkippedColumns(writer, fieldMap, fieldMap.TotalColumnCount, fieldDelimiter, hasDelimiter, ' ', ref nextColumnIndex);
     }
 
 
@@ -114,117 +100,61 @@ internal static class FixedWidthLineParser
     {
         var descriptors = fieldMap.Descriptors;
         var hasDelimiter = !string.IsNullOrEmpty(fieldDelimiter);
-        var currentPosition = 0;
         var nextColumnIndex = 0;
 
         for (var i = 0; i < descriptors.Count; i++)
         {
             var descriptor = descriptors[i];
-            WriteGapDelimiters(writer, descriptor, fieldDelimiter, hasDelimiter, ref nextColumnIndex);
-
-            if (descriptor.Start > currentPosition)
-            {
-                WritePadding(writer, separatorChar, descriptor.Start - currentPosition);
-            }
-
+            WriteSkippedColumns(writer, fieldMap, descriptor.AbsoluteColumnIndex, fieldDelimiter, hasDelimiter, separatorChar, ref nextColumnIndex);
+            WriteColumnDelimiter(writer, fieldDelimiter, hasDelimiter, nextColumnIndex);
             WritePadding(writer, separatorChar, descriptor.Attribute.Length);
-            currentPosition = descriptor.Start + descriptor.Attribute.Length;
+            nextColumnIndex++;
         }
 
-        WriteTrailingDelimiters(writer, fieldMap, fieldDelimiter, hasDelimiter, nextColumnIndex);
-        WriteTrailingPadding(writer, fieldMap, currentPosition, separatorChar);
+        WriteSkippedColumns(writer, fieldMap, fieldMap.TotalColumnCount, fieldDelimiter, hasDelimiter, separatorChar, ref nextColumnIndex);
     }
 
 
 
     /// <summary>
-    /// Writes delimiters for all logical columns (including skip columns) between
-    /// the last written column and the current descriptor. Aligns with the parser's
-    /// <see cref="FieldDescriptor.AbsoluteColumnIndex"/> semantics.
+    /// Writes every skipped column from <paramref name="nextColumnIndex"/> up to (not
+    /// including) <paramref name="toColumnIndex"/>: for each one the delimiter before it
+    /// (unless it is column 0) and then its own width of <paramref name="padChar"/>. So
+    /// a skip column sits between delimiters like any other column (<c>AB|   |CD</c>),
+    /// which is also where the parser's
+    /// <see cref="FieldDescriptor.AbsoluteColumnIndex"/> arithmetic expects it.
     /// </summary>
-    private static void WriteGapDelimiters
+    private static void WriteSkippedColumns
     (
         TextWriter writer,
-        FieldDescriptor descriptor,
+        FieldMapResult fieldMap,
+        int toColumnIndex,
         string? fieldDelimiter,
         bool hasDelimiter,
+        char padChar,
         ref int nextColumnIndex
     )
     {
-        if (!hasDelimiter)
+        var widths = fieldMap.ColumnWidths;
+        while (nextColumnIndex < toColumnIndex)
         {
-            return;
-        }
-
-        // Emit a delimiter for each logical column between the previous and current
-        var targetColumnIndex = descriptor.AbsoluteColumnIndex;
-        while (nextColumnIndex < targetColumnIndex)
-        {
-            if (nextColumnIndex > 0)
-            {
-                writer.Write(fieldDelimiter);
-            }
+            WriteColumnDelimiter(writer, fieldDelimiter, hasDelimiter, nextColumnIndex);
+            WritePadding(writer, padChar, widths[nextColumnIndex]);
             nextColumnIndex++;
         }
+    }
 
-        // Emit the delimiter before this descriptor's column (unless it's the first)
-        if (targetColumnIndex > 0)
+
+
+    /// <summary>
+    /// Writes the delimiter that precedes column <paramref name="columnIndex"/>; column 0
+    /// has none.
+    /// </summary>
+    private static void WriteColumnDelimiter(TextWriter writer, string? fieldDelimiter, bool hasDelimiter, int columnIndex)
+    {
+        if (hasDelimiter && columnIndex > 0)
         {
             writer.Write(fieldDelimiter);
-        }
-
-        nextColumnIndex = targetColumnIndex + 1;
-    }
-
-
-
-    /// <summary>
-    /// Writes delimiters for any trailing skip columns after the last field descriptor.
-    /// </summary>
-    private static void WriteTrailingDelimiters
-    (
-        TextWriter writer,
-        FieldMapResult fieldMap,
-        string? fieldDelimiter,
-        bool hasDelimiter,
-        int nextColumnIndex
-    )
-    {
-        if (!hasDelimiter || fieldMap.TotalColumnCount <= 0)
-        {
-            return;
-        }
-
-        while (nextColumnIndex < fieldMap.TotalColumnCount)
-        {
-            if (nextColumnIndex > 0)
-            {
-                writer.Write(fieldDelimiter);
-            }
-            nextColumnIndex++;
-        }
-    }
-
-
-
-    /// <summary>
-    /// Writes trailing padding to fill any remaining width after the last field.
-    /// </summary>
-    private static void WriteTrailingPadding
-    (
-        TextWriter writer,
-        FieldMapResult fieldMap,
-        int currentPosition,
-        char padChar
-    )
-    {
-        if (fieldMap.ExpectedLineWidth > currentPosition)
-        {
-            var trailingWidth = fieldMap.ExpectedLineWidth - currentPosition;
-            if (trailingWidth > 0)
-            {
-                WritePadding(writer, padChar, trailingWidth);
-            }
         }
     }
 
