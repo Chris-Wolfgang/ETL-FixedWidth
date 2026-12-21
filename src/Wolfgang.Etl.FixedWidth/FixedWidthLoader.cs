@@ -77,9 +77,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
     private readonly TextWriter _writer;
     private readonly bool _ownsWriter;
     private readonly ILogger _logger;
-    private readonly IProgressTimer? _progressTimer;
-    private bool _progressTimerWired;
-
     // _currentLineNumber is read by CreateProgressReport on a Timer threadpool thread
     // and written by LoadWorkerAsync on the async continuation thread.
     // Interlocked.Read/Increment ensures atomicity on all targets including 32-bit net462.
@@ -116,7 +113,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             stream: null,
             options: null,
             encoding: null,
-            timer: null,
             logger: logger
         )
     {
@@ -139,60 +135,7 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
         ILogger<FixedWidthLoader<TRecord>>? logger = null
     )
         : this(writer: writer ?? throw new ArgumentNullException(nameof(writer)), stream: null,
-               options: options, encoding: null, timer: null, logger: logger)
-    {
-    }
-
-
-
-    /// <summary>
-    /// Test-only: injects the progress timer and a formatting configuration for a <see cref="TextWriter"/> sink.
-    /// </summary>
-    /// <param name="writer">The writer receiving the fixed-width lines.</param>
-    /// <param name="timer">The progress timer to use instead of the default.</param>
-    /// <param name="options">The formatting configuration.</param>
-    /// <param name="logger">An optional logger.</param>
-    internal FixedWidthLoader
-    (
-        TextWriter writer,
-        IProgressTimer timer,
-        FixedWidthLoaderOptions options,
-        ILogger<FixedWidthLoader<TRecord>>? logger = null
-    )
-        : this(writer: writer ?? throw new ArgumentNullException(nameof(writer)), stream: null,
-               options: options ?? throw new ArgumentNullException(nameof(options)), encoding: null,
-               timer: timer ?? throw new ArgumentNullException(nameof(timer)), logger: logger)
-    {
-    }
-
-
-
-    /// <summary>
-    /// Initializes a new <see cref="FixedWidthLoader{TRecord}"/> that writes
-    /// to the specified <see cref="TextWriter"/> and uses the supplied
-    /// <see cref="IProgressTimer"/> instead of the default system timer.
-    /// </summary>
-    /// <param name="writer">
-    /// The <see cref="TextWriter"/> to write fixed-width records to.
-    /// </param>
-    /// <param name="timer">
-    /// The <see cref="IProgressTimer"/> to use for progress reporting.
-    /// </param>
-    /// <param name="logger">
-    /// An optional <see cref="ILogger{TCategoryName}"/> for diagnostic output.
-    /// Pass <see langword="null"/> to disable logging.
-    /// </param>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="writer"/> or <paramref name="timer"/> is null.
-    /// </exception>
-    internal FixedWidthLoader
-    (
-        TextWriter writer,
-        IProgressTimer timer,
-        ILogger<FixedWidthLoader<TRecord>>? logger = null
-    )
-        : this(writer: writer ?? throw new ArgumentNullException(nameof(writer)), stream: null, options: null, encoding: null,
-               timer: timer ?? throw new ArgumentNullException(nameof(timer)), logger: logger)
+               options: options, encoding: null, logger: logger)
     {
     }
 
@@ -259,7 +202,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             stream: stream ?? throw new ArgumentNullException(nameof(stream)),
             options: options,
             encoding: options?.Encoding,
-            timer: null,
             logger: logger
         )
     {
@@ -267,42 +209,7 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
 
 
 
-    /// <summary>
-    /// Initializes a new <see cref="FixedWidthLoader{TRecord}"/> that writes
-    /// to the specified <see cref="Stream"/> and uses the supplied
-    /// <see cref="IProgressTimer"/> instead of the default system timer.
-    /// </summary>
-    /// <param name="stream">
-    /// The <see cref="Stream"/> to write fixed-width records to.
-    /// </param>
-    /// <param name="timer">
-    /// The <see cref="IProgressTimer"/> to use for progress reporting.
-    /// </param>
-    /// <param name="logger">
-    /// An optional <see cref="ILogger{TCategoryName}"/> for diagnostic output.
-    /// Pass <see langword="null"/> to disable logging.
-    /// </param>
-    /// <param name="options">
-    /// Options that control behaviour. When <c>null</c> — or omitted — the documented
-    /// defaults apply.
-    /// </param>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="stream"/> or <paramref name="timer"/> is null.
-    /// </exception>
-    internal FixedWidthLoader
-    (
-        Stream stream,
-        IProgressTimer timer,
-        FixedWidthLoaderStreamOptions? options = null,
-        ILogger<FixedWidthLoader<TRecord>>? logger = null
-    )
-        : this(writer: null, stream: stream ?? throw new ArgumentNullException(nameof(stream)), options: options, encoding: options?.Encoding,
-               timer: timer ?? throw new ArgumentNullException(nameof(timer)), logger: logger)
-    {
-    }
-
-
-    // The single initialization path. Every public and internal constructor delegates here,
+    // The single initialization path. Every public constructor delegates here,
     // so there is exactly one place that assigns the shared fields. The two input shapes
     // cannot chain to one another, which is why this takes the private-core form rather than
     // one constructor chaining into another. Exactly one of writer / stream is non-null:
@@ -314,7 +221,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
         Stream? stream,
         FixedWidthLoaderOptions? options,
         Encoding? encoding,
-        IProgressTimer? timer,
         ILogger<FixedWidthLoader<TRecord>>? logger
     )
         : base(options)
@@ -343,7 +249,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             _writer = writer!;
         }
 
-        _progressTimer = timer;
         _logger = logger ?? (ILogger)NullLogger.Instance;
 
         ApplyOptions(options);
@@ -635,25 +540,6 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
     /// Returns a snapshot progress report. Visible to the test assembly via InternalsVisibleTo.
     /// </summary>
     internal FixedWidthReport GetProgressReport() => CreateProgressReport();
-
-
-
-    /// <inheritdoc/>
-    protected override IProgressTimer CreateProgressTimer(IProgress<FixedWidthReport> progress)
-    {
-        if (_progressTimer != null)
-        {
-            if (!_progressTimerWired)
-            {
-                _progressTimerWired = true;
-                _progressTimer.Elapsed += () => progress.Report(CreateProgressReport());
-            }
-
-            return _progressTimer;
-        }
-
-        return base.CreateProgressTimer(progress);
-    }
 
 
 

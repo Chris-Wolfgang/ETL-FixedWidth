@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Wolfgang.Etl.Abstractions;
 using Xunit;
+using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -276,20 +277,19 @@ public class FixedWidthTransformerTests
     [Fact]
     public async Task TransformAsync_reports_progress_via_the_injected_timer()
     {
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
-        using var transformer = new FixedWidthTransformer<Src, Dst>(
-            s => new Dst { Name = s.Name, Value = s.Value },
-            timer);
+        using var transformer = new FixedWidthTransformer<Src, Dst>(s => new Dst { Name = s.Name, Value = s.Value });
+        transformer.WithManualProgressTimer(timer);
 
         await foreach (var _ in transformer.TransformAsync(ToAsync(Sources), sink, CancellationToken.None))
         {
-            // Fire the injected timer mid-enumeration so the wired progress callback runs.
-            timer.Fire();
+            // Tick the manual timer mid-enumeration so the base's progress callback runs.
+            timer.Tick();
         }
 
-        // A report per Fire() proves the injected timer's Elapsed is wired to the progress callback;
-        // the fire after the last item reports the full transformed count.
+        // A report per Tick() proves the timer drives the progress callback; the tick after the
+        // last item reports the full transformed count.
         Assert.NotEmpty(sink.Reports);
         Assert.Equal(Sources.Count, (int)sink.Reports.Max(r => r.CurrentItemCount));
     }

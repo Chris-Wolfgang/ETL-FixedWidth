@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Wolfgang.Etl.FixedWidth.Attributes;
 using Xunit;
+using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -341,18 +342,19 @@ public sealed class FixedWidthExtractorCheckpointTests
 
 
     [Fact]
-    public async Task Byte_tracking_works_with_the_injected_timer_constructor()
+    public async Task Byte_tracking_works_with_a_manual_progress_timer()
     {
-        var timer = new ManualProgressTimer();
+        var timer = new ManualProgressTimerCore();
         var sink = new CollectingProgress();
-        using var extractor = new FixedWidthExtractor<Rec>(new MemoryStream(Ascii(ThreeRecords)), timer, new FixedWidthExtractorStreamOptions<Rec>
+        using var extractor = new FixedWidthExtractor<Rec>(new MemoryStream(Ascii(ThreeRecords)), new FixedWidthExtractorStreamOptions<Rec>
         {
             TrackByteOffset = true,
         });
+        extractor.WithManualProgressTimer(timer);
 
         await foreach (var _ in extractor.ExtractAsync(sink, CancellationToken.None))
         {
-            timer.Fire();
+            timer.Tick();
         }
 
         Assert.Equal(27, extractor.CurrentByteOffset);

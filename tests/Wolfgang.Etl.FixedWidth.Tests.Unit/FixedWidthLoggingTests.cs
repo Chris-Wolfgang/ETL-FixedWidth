@@ -110,7 +110,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(PersonLine),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -140,7 +139,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(PersonLine),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -168,7 +166,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = "FirstName LastName  Age\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             HeaderLineCount = 1,
         }, logger);
@@ -194,7 +192,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = PersonLine + "\n\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             BlankLineHandling = BlankLineHandling.Skip,
         }, logger);
@@ -216,7 +214,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = PersonLine + "\n\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             BlankLineHandling = BlankLineHandling.ReturnDefault,
         }, logger);
@@ -245,7 +243,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(content),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -276,7 +273,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader("Short"),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -305,7 +301,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = "Short\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             MalformedLineHandling = MalformedLineHandling.Skip,
         }, logger);
@@ -327,7 +323,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = "Short\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             MalformedLineHandling = MalformedLineHandling.ReturnDefault,
         }, logger);
@@ -353,7 +349,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = "# comment\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             LineFilter = line => line.StartsWith("#")
                 ? LineAction.Skip
@@ -377,7 +373,7 @@ public class FixedWidthExtractorLoggingTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = PersonLine + "\nEND\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             LineFilter = line => string.Equals(line, "END", StringComparison.Ordinal)
                 ? LineAction.Stop
@@ -408,7 +404,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(content),
-            new ManualProgressTimer(),
             new FixedWidthExtractorOptions<PersonRecord> { SkipItemCount = 1 },
             logger
         );
@@ -433,7 +428,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(content),
-            new ManualProgressTimer(),
             new FixedWidthExtractorOptions<PersonRecord> { MaximumItemCount = 1 },
             logger
         );
@@ -463,7 +457,6 @@ public class FixedWidthExtractorLoggingTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(content),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -526,7 +519,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -556,7 +548,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -580,7 +571,7 @@ public class FixedWidthLoaderLoggingTests
     public async Task LoadAsync_when_WriteHeader_is_true_logs_Debug_header_written()
     {
         var logger = new SpyLogger<FixedWidthLoader<PersonRecord>>();
-        var loader = new FixedWidthLoader<PersonRecord>(new StringWriter(), new ManualProgressTimer(), new FixedWidthLoaderOptions
+        var loader = new FixedWidthLoader<PersonRecord>(new StringWriter(), new FixedWidthLoaderOptions
         {
             WriteHeader = true,
         }, logger);
@@ -601,7 +592,7 @@ public class FixedWidthLoaderLoggingTests
     public async Task LoadAsync_when_FieldSeparator_is_set_logs_Debug_separator_written()
     {
         var logger = new SpyLogger<FixedWidthLoader<PersonRecord>>();
-        var loader = new FixedWidthLoader<PersonRecord>(new StringWriter(), new ManualProgressTimer(), new FixedWidthLoaderOptions
+        var loader = new FixedWidthLoader<PersonRecord>(new StringWriter(), new FixedWidthLoaderOptions
         {
             WriteHeader = true,
             FieldSeparator = '-',
@@ -635,7 +626,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             new FixedWidthLoaderOptions { SkipItemCount = 1 },
             logger
         );
@@ -664,7 +654,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             new FixedWidthLoaderOptions { MaximumItemCount = 1 },
             logger
         );
@@ -698,7 +687,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             logger
         );
 
@@ -728,7 +716,6 @@ public class FixedWidthLoaderLoggingTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             logger
         );
 

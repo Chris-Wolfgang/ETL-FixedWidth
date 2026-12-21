@@ -191,7 +191,16 @@ public class DocExampleApiReferenceTests
     // new FixedWidthExtractor<T>(...) { Prop = ... } / new FixedWidthLoader<T>(...) { Prop = ... }
     private static readonly Regex StageObjectInitializer = new
     (
-        @"new\s+(?<type>FixedWidthExtractor|FixedWidthLoader)<[^>]+>\s*\([^;{]*?\)\s*\{\s*(?<prop>[A-Za-z_][A-Za-z0-9_]*)\s*=",
+        @"new\s+(?<type>FixedWidthExtractor|FixedWidthLoader)<[^>]+>\s*\([^;{]*?\)\s*\{(?<body>[^}]*)\}",
+        RegexOptions.Compiled
+    );
+
+
+
+    // Each `Name =` member of an initializer body (the first one, or one after a comma); `==` is not a member.
+    private static readonly Regex InitializerMember = new
+    (
+        @"(?:^|,)\s*(?<prop>[A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)",
         RegexOptions.Compiled
     );
 
@@ -210,12 +219,16 @@ public class DocExampleApiReferenceTests
             var type = string.Equals(m.Groups["type"].Value, "FixedWidthExtractor", StringComparison.Ordinal)
                 ? typeof(FixedWidthExtractor<>)
                 : typeof(FixedWidthLoader<>);
-            var property = m.Groups["prop"].Value;
-
-            if (type.GetProperty(property)?.SetMethod?.GetCustomAttribute<ObsoleteAttribute>() != null
-                || type.GetProperty(property)?.GetCustomAttribute<ObsoleteAttribute>() != null)
+            var members = InitializerMember.Matches(m.Groups["body"].Value);
+            for (var j = 0; j < members.Count; j++)
             {
-                yield return $"{StripArity(type.Name)}.{property}";
+                var property = members[j].Groups["prop"].Value;
+
+                if (type.GetProperty(property)?.SetMethod?.GetCustomAttribute<ObsoleteAttribute>() != null
+                    || type.GetProperty(property)?.GetCustomAttribute<ObsoleteAttribute>() != null)
+                {
+                    yield return $"{StripArity(type.Name)}.{property}";
+                }
             }
         }
     }
@@ -228,6 +241,18 @@ public class DocExampleApiReferenceTests
         var offenders = ObsoleteSetterInitializers("using var extractor = new FixedWidthExtractor<Record>(stream) { TrackByteOffset = true };");
 
         Assert.Equal(new[] { "FixedWidthExtractor.TrackByteOffset" }, offenders.ToArray());
+    }
+
+
+
+    [Fact]
+    public void ObsoleteSetterInitializers_when_the_deprecated_setter_is_not_the_first_member_still_reports_it()
+    {
+        var offenders = ObsoleteSetterInitializers("using var extractor = new FixedWidthExtractor<Record>(stream) { MaximumItemCount = 10, TrackByteOffset = true };");
+
+        // Contains, not Equal: on some target frameworks the inherited MaximumItemCount setter is itself
+        // [Obsolete], so the first member may be reported too.
+        Assert.Contains("FixedWidthExtractor.TrackByteOffset", offenders);
     }
 
 

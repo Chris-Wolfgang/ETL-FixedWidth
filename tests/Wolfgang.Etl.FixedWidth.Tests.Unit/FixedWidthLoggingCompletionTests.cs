@@ -23,7 +23,6 @@ public class FixedWidthLoggingCompletionTests
         var extractor = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(content),
-            new ManualProgressTimer(),
             new FixedWidthExtractorOptions<PersonRecord> { MaximumItemCount = 1 },
             logger
         );
@@ -48,7 +47,7 @@ public class FixedWidthLoggingCompletionTests
     {
         var logger = new SpyLogger<FixedWidthExtractor<PersonRecord>>();
         var content = PersonLine + "\nEND\n" + PersonLine;
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new ManualProgressTimer(), new FixedWidthExtractorOptions<PersonRecord>
+        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(content), new FixedWidthExtractorOptions<PersonRecord>
         {
             LineFilter = line => string.Equals(line, "END", StringComparison.Ordinal)
                 ? LineAction.Stop
@@ -82,7 +81,6 @@ public class FixedWidthLoggingCompletionTests
         var loader = new FixedWidthLoader<PersonRecord>
         (
             new StringWriter(),
-            new ManualProgressTimer(),
             new FixedWidthLoaderOptions { MaximumItemCount = 1 },
             logger
         );

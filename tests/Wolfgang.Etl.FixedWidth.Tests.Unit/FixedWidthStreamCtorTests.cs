@@ -56,8 +56,9 @@ public class FixedWidthExtractorStreamCtorTests
     {
         // Regression guard. An earlier shape had (Stream, ILogger, Encoding?) coexisting with a
         // second Stream overload; `<second arg>: null, logger: null` matched BOTH exactly, so
-        // neither won and it did not compile (CS0121). There is now a single Stream overload. If
-        // this stops compiling, a competing overload has been reintroduced.
+        // neither won and it did not compile (CS0121). Today only one Stream overload has an
+        // `options` parameter; the two [Obsolete] Stream overloads take a required Encoding instead.
+        // If this stops compiling, a competing overload has been reintroduced.
         using var stream = ToStream(PersonLine);
 
         var sut = new FixedWidthExtractor<PersonRecord>
@@ -77,8 +78,8 @@ public class FixedWidthExtractorStreamCtorTests
     {
         using var stream = ToStream(PersonLine);
 
-        // `options` is required positionally on this overload, which is what keeps it
-        // unambiguous against the still-present (Stream, Encoding? = null) constructor.
+        // Unambiguous because this is the only Stream overload whose second parameter takes an
+        // options record; the two [Obsolete] Stream overloads take a required Encoding instead.
         var sut = new FixedWidthExtractor<PersonRecord>
         (
             stream,
@@ -189,8 +190,8 @@ public class FixedWidthLoaderStreamCtorTests
     {
         using var stream = new MemoryStream();
 
-        // `options` is required positionally on this overload, which is what keeps it
-        // unambiguous against the still-present (Stream, Encoding? = null) constructor.
+        // Unambiguous because this is the only Stream overload whose second parameter takes an
+        // options record; the two [Obsolete] Stream overloads take a required Encoding instead.
         var sut = new FixedWidthLoader<PersonRecord>
         (
             stream,
