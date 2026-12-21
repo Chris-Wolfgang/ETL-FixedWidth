@@ -85,7 +85,7 @@ The workflow triggers automatically when the release is published.
 5. **sourcelink-snupkg** (Linux, after pack-and-validate): verifies the SourceLink data in the `.snupkg`.
 6. **publish-nuget** (Windows, after pack-and-validate, verify-docs-build, sourcelink-snupkg and aot-smoke): attests the packages, obtains a temporary API key through NuGet Trusted Publishing (`NuGet/login`) and pushes to NuGet.org.
 7. **sourcelink-symbol-server-smoke** (Linux, after publish-nuget): checks the published symbols resolve.
-8. **trigger-docs** (calls `docfx.yaml`, after validate-release): builds and deploys the documentation.
+8. **trigger-docs** (calls `docfx.yaml`, after validate-release and publish-nuget): builds and deploys the documentation, so a version's docs go live only once its package is on NuGet.org.
 9. **update-release-artifacts** (Linux, after validate-release, pack-and-validate and publish-nuget): attaches the packages, SBOMs and manifests to the GitHub Release.
 
 ### Monitoring the Workflow
@@ -165,15 +165,15 @@ Before creating a production GitHub Release (e.g., `v1.0.0`):
 ```
 release published
   └─ validate-release ──┬─ aot-smoke ─────────────────────────────┐
-                        ├─ pack-and-validate ─┬─ sourcelink-snupkg ┤
-                        │                     └─ verify-docs-build ┤
-                        │                                          └─ publish-nuget ─┬─ sourcelink-symbol-server-smoke
-                        │                                                            └─ update-release-artifacts
-                        └─ trigger-docs (docfx.yaml)
+                        └─ pack-and-validate ─┬─ sourcelink-snupkg ┤
+                                              └─ verify-docs-build ┤
+                                                                   └─ publish-nuget ─┬─ sourcelink-symbol-server-smoke
+                                                                                     ├─ update-release-artifacts
+                                                                                     └─ trigger-docs (docfx.yaml)
 ```
 
-`verify-docs-build` also waits for `validate-release`, and `update-release-artifacts` also waits for
-`validate-release` and `pack-and-validate`.
+`verify-docs-build` also waits for `validate-release`, `update-release-artifacts` also waits for
+`validate-release` and `pack-and-validate`, and `trigger-docs` also waits for `validate-release`.
 
 ## Key Improvements Over Previous Workflow
 
