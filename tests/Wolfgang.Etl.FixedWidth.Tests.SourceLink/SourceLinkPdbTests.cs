@@ -92,9 +92,10 @@ public class SourceLinkPdbTests
     /// Probing the mapping value verbatim is useless: it still contains the
     /// literal <c>*</c> and would 404 for that reason alone. A real URL only
     /// exists once an actual document path is substituted into it, which is
-    /// what this test does. The HTTP probe is skipped when the SHA has not been
-    /// substituted on a local, unpushed build (and fails in CI, where it is a
-    /// defect); see <see cref="ShouldProbe"/>.
+    /// what this test does. SourceLink always writes the real HEAD SHA into the
+    /// mapping, so on a local run over a commit that is not pushed yet GitHub
+    /// answers 404 for a healthy PDB; that 404 only fails in CI, which always
+    /// builds a pushed commit. See <see cref="IsMissingCommit"/>.
     /// </remarks>
     [Fact]
     public async Task Sourcelink_github_raw_url_resolves_for_a_real_source_file()
@@ -106,20 +107,17 @@ public class SourceLinkPdbTests
         // rather than letting a broken PDB skip the resolution check this test exists for.
         Assert.True(probeUrl is not null, "No .cs document in the PDB matched one of this repo's SourceLink mapping prefixes.");
 
-        if (ShouldProbe(probeUrl))
-        {
-            // 404 means the SHA no longer resolves (force-push, repo rename).
-            // 403/429 is GitHub rate-limiting the runner, which is infra noise
-            // rather than a SourceLink defect; null means the network was
-            // unreachable (see TryGetStatusCodeAsync).
-            var status = await TryGetStatusCodeAsync(probeUrl);
+        // 404 means the SHA no longer resolves (force-push, repo rename).
+        // 403/429 is GitHub rate-limiting the runner, which is infra noise
+        // rather than a SourceLink defect; null means the network was
+        // unreachable (see TryGetStatusCodeAsync).
+        var status = await TryGetStatusCodeAsync(probeUrl!);
 
-            Assert.True
-            (
-                status != HttpStatusCode.NotFound,
-                $"SourceLink URL 404s — the commit SHA no longer resolves: {probeUrl}"
-            );
-        }
+        Assert.False
+        (
+            IsMissingCommit(status),
+            $"SourceLink URL 404s — the commit SHA no longer resolves: {probeUrl}"
+        );
     }
 
 
@@ -244,33 +242,22 @@ public class SourceLinkPdbTests
 
 
     /// <summary>
-    /// Infrastructure check: whether <paramref name="url"/> carries a real commit
-    /// SHA and can be probed. A URL still holding the unresolved <c>*</c>
-    /// placeholder is the ordinary case for a local, unpushed build, so the probe
-    /// is skipped there; in CI, which always builds a pushed commit, it fails.
-    /// GitHub Actions sets <c>CI</c>, as does every other common CI.
+    /// Infrastructure check: whether <paramref name="status"/> means the commit
+    /// SHA in the SourceLink URL is gone from GitHub. A 404 is fatal only in CI,
+    /// which always builds a pushed commit. A local run on a commit that has not
+    /// been pushed yet gets the same 404 for a healthy PDB (GitHub has never seen
+    /// the SHA), so it is not a defect there. GitHub Actions sets <c>CI</c>, as
+    /// does every other common CI.
     /// </summary>
     /// <remarks>
-    /// Excluded from coverage because its placeholder branch never runs in CI; it
+    /// Excluded from coverage because its local-run branch never runs in CI; it
     /// is the one exclusion the coverage policy allows (a dedicated
     /// infrastructure check).
     /// </remarks>
     [ExcludeFromCodeCoverage]
-    private static bool ShouldProbe([NotNullWhen(true)] string? url)
-    {
-        if (url is null || !url.Contains('*', StringComparison.Ordinal))
-        {
-            return url is not null;
-        }
-
-        Assert.True
-        (
-            string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")),
-            $"SourceLink URL still holds the unresolved '*' SHA placeholder in CI: {url}"
-        );
-
-        return false;
-    }
+    private static bool IsMissingCommit(HttpStatusCode? status) =>
+        status == HttpStatusCode.NotFound
+        && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"));
 
 
 
