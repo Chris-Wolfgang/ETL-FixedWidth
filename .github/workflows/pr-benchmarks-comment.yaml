@@ -1,0 +1,223 @@
+name: PR Benchmarks Comment
+
+# Posts the benchmark delta comment for a finished PR Benchmarks run.
+#
+# Split out of pr-benchmarks.yaml because that workflow builds and runs the PR's
+# code, and a run for a fork PR gets a read-only token, so it cannot comment.
+# This one runs on workflow_run: always main's copy, with a token that can write
+# to the PR. That is safe only while both of these hold:
+#
+#   - It never checks out, builds or executes anything from the PR.
+#   - It treats the artifact as untrusted input. Code from the PR produced it, so
+#     it is read in memory as size-capped JSON, names are reduced to an allow-list
+#     of characters inside a code span, and values must be finite positive numbers.
+#     The PR number comes from the GitHub API, never from the artifact.
+#
+# The comment is information, not a gate. The gate is in pr-benchmarks.yaml.
+
+on:
+  # zizmor: ignore[dangerous-triggers]
+  workflow_run:  # no checkout, no execution of PR content - see the note above
+    workflows: ["PR Benchmarks"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: pr-benchmarks-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Post benchmark delta comment
+    # A failed run still gets its comment: a confirmed regression is a failure.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read          # download the other run's artifact
+      contents: read         # read the baseline from gh-pages
+      pull-requests: write   # post / update the comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Find the pull request
+        id: pr
+        # workflow_run.pull_requests is empty for a fork, so look the PR up by its
+        # head. Requiring the head SHA to match also drops the result of a run that
+        # a newer push has already superseded.
+        env:
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pulls=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f base=main -f head="$HEAD_OWNER:$HEAD_BRANCH")
+          number=$(jq -r --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha) | .number][0] // empty' <<< "$pulls")
+          if [ -z "$number" ]; then
+            echo "::notice::No open PR into main has $HEAD_SHA as its head (closed, or superseded by a newer push). Nothing to post."
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the results and the baseline
+        id: fetch
+        if: steps.pr.outputs.number != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifacts=$(gh api --method GET "repos/$REPO/actions/runs/$RUN_ID/artifacts" -f name=pr-benchmark-results)
+          id=$(jq -r '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty' <<< "$artifacts")
+          if [ -z "$id" ]; then
+            echo "::notice::Run $RUN_ID uploaded no benchmark results (it failed before producing any). Nothing to post."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          size=$(jq -r --argjson id "$id" '.artifacts[] | select(.id == $id) | .size_in_bytes' <<< "$artifacts")
+          if [ "$size" -gt 10000000 ]; then
+            echo "::error::The benchmark artifact is $size bytes; refusing to read more than 10 MB."
+            exit 1
+          fi
+          gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/results.zip"
+          gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/dev/bench/data.js?ref=gh-pages" > "$RUNNER_TEMP/baseline-data.js"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Render the comment
+        if: steps.fetch.outputs.found == 'true'
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: python
+        run: |
+          import json
+          import math
+          import os
+          import re
+          import zipfile
+
+          MAX_JSON_BYTES = 50_000_000
+          MAX_BODY_CHARS = 60_000   # GitHub rejects a comment over 65,536
+          RATIO = 1.5               # the first-sample ratio in pr-benchmarks.yaml
+          temp = os.environ["RUNNER_TEMP"]
+
+          # Read the one expected entry in memory; nothing is extracted to disk.
+          with zipfile.ZipFile(os.path.join(temp, "results.zip")) as archive:
+              with archive.open("benchmarks-result.json") as entry:
+                  raw = entry.read(MAX_JSON_BYTES + 1)
+          if len(raw) > MAX_JSON_BYTES:
+              raise SystemExit("::error::benchmarks-result.json is over the size limit.")
+
+          def number(value):
+              if isinstance(value, bool) or not isinstance(value, (int, float)):
+                  return None
+              try:
+                  value = float(value)
+              except OverflowError:
+                  return None
+              return value if math.isfinite(value) and value > 0 else None
+
+          def nanoseconds(value):
+              for limit, divisor, unit in ((1e3, 1, "ns"), (1e6, 1e3, "us"), (1e9, 1e6, "ms")):
+                  if value < limit:
+                      return f"{value / divisor:,.2f} {unit}"
+              return f"{value / 1e9:,.2f} s"
+
+          def label(name):
+              # Drop the namespace, then keep only characters that cannot end the
+              # code span or the table cell.
+              head, paren, arguments = name.partition("(")
+              short = ".".join(head.split(".")[-2:]) + paren + arguments
+              return re.sub(r"[^A-Za-z0-9_.,:()<>\[\] \"'+/=-]", "?", short)[:160]
+
+          current = {}
+          report = json.loads(raw)
+          benchmarks = report.get("Benchmarks") if isinstance(report, dict) else None
+          for item in benchmarks if isinstance(benchmarks, list) else []:
+              if not isinstance(item, dict) or not isinstance(item.get("FullName"), str):
+                  continue
+              statistics = item.get("Statistics")
+              mean = number(statistics.get("Mean")) if isinstance(statistics, dict) else None
+              if mean is not None:
+                  current[item["FullName"]] = mean
+
+          with open(os.path.join(temp, "baseline-data.js"), encoding="utf-8") as f:
+              text = f.read()
+          latest = json.loads(text[text.index("{"):].strip().rstrip(";"))["entries"]["BenchmarkDotNet"][-1]
+          baseline = {b["name"]: float(b["value"]) for b in latest["benches"]}
+
+          compared = []
+          added = []
+          for name, mean in current.items():
+              base = baseline.get(name)
+              if base:
+                  compared.append((mean / base, name, mean, base))
+              else:
+                  added.append((name, mean))
+          compared.sort(key=lambda row: (-row[0], row[1]))
+          added.sort()
+          slower = sum(1 for row in compared if row[0] >= RATIO)
+          missing = len(set(baseline) - set(current))
+
+          if os.environ["CONCLUSION"] == "success":
+              gate = "**The regression gate passed.**"
+          else:
+              gate = "**The PR Benchmarks run failed.** The run shows whether that is a confirmed regression or another error."
+
+          lines = [
+              "<!-- pr-benchmarks-comment -->",
+              "## Benchmark comparison",
+              "",
+              f"{gate} [View the run]({os.environ['RUN_URL']})",
+              "",
+              f"{len(compared)} benchmarks compared, {slower} at {RATIO}x the baseline or slower, "
+              f"{len(added)} not in the baseline, {missing} in the baseline but not in this run.",
+              "",
+              f"Commit {os.environ['HEAD_SHA']} against the latest `main` result ({latest['commit']['id']}). "
+              "The two ran on different shared runners, so differences here can be runner noise; "
+              "the gate re-checks a large slowdown on one runner before it fails the PR.",
+              "",
+              "<details><summary>All results, slowest change first</summary>",
+              "",
+              "| Benchmark | This PR | Baseline | Ratio |",
+              "|---|---:|---:|---:|",
+          ]
+          rows = [f"| `{label(n)}` | {nanoseconds(m)} | {nanoseconds(b)} | {r:.2f} |" for r, n, m, b in compared]
+          rows += [f"| `{label(n)}` | {nanoseconds(m)} | - | new |" for n, m in added]
+          used = sum(len(line) + 1 for line in lines)
+          shown = 0
+          for row in rows:
+              if used + len(row) + 1 > MAX_BODY_CHARS:
+                  break
+              lines.append(row)
+              used += len(row) + 1
+              shown += 1
+          lines.append("")
+          if shown < len(rows):
+              lines += [f"{len(rows) - shown} more rows left out to fit GitHub's comment limit.", ""]
+          lines.append("</details>")
+
+          with open(os.path.join(temp, "comment.json"), "w", encoding="utf-8") as f:
+              json.dump({"body": "\n".join(lines)}, f)
+          print(f"Rendered {shown} of {len(rows)} rows.")
+
+      - name: Post or update the comment
+        if: steps.fetch.outputs.found == 'true'
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only a comment this bot wrote counts, so nobody can plant the marker.
+          ids=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- pr-benchmarks-comment -->"))) | .id')
+          existing=${ids%%$'\n'*}
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" --input "$RUNNER_TEMP/comment.json" --jq '.html_url'
+          else
+            gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" --input "$RUNNER_TEMP/comment.json" --jq '.html_url'
+          fi
