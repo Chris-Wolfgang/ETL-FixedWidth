@@ -107,15 +107,16 @@ public class FixedWidthExtractorStreamCtorTests
 
 
     [Fact]
-    public void Dispose_disposes_internal_StreamReader()
+    public void Dispose_leaves_the_caller_stream_open()
     {
         var stream = ToStream(PersonLine);
         var extractor = new FixedWidthExtractor<PersonRecord>(stream);
 
         extractor.Dispose();
 
-        // The internal StreamReader is disposed. The Stream itself remains
-        // open because leaveOpen: true — verify the stream is still accessible.
+        // The internal StreamReader is created with leaveOpen: true, so disposing the
+        // extractor leaves the caller's Stream open. (Whether the internal reader itself
+        // was disposed is not observable through the public surface on every TFM.)
         Assert.True(stream.CanRead);
     }
 
@@ -249,15 +250,16 @@ public class FixedWidthLoaderStreamCtorTests
 
 
     [Fact]
-    public void Dispose_disposes_internal_StreamWriter()
+    public void Dispose_leaves_the_caller_stream_open()
     {
         var stream = new MemoryStream();
         var loader = new FixedWidthLoader<PersonRecord>(stream);
 
         loader.Dispose();
 
-        // The internal StreamWriter is disposed. The Stream itself remains
-        // open because leaveOpen: true — verify the stream is still accessible.
+        // The internal StreamWriter is created with leaveOpen: true, so disposing the
+        // loader leaves the caller's Stream open. (Whether the internal writer itself
+        // was disposed is not observable through the public surface on every TFM.)
         Assert.True(stream.CanWrite);
     }
 
