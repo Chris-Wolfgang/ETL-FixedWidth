@@ -122,6 +122,15 @@ public sealed class FixedWidthDataReaderTests
     }
 
 
+
+    [Fact]
+    public void A_negative_SkipItemCount_or_a_MaximumItemCount_below_one_is_rejected_like_the_other_stages()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"))) { SkipItemCount = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"))) { MaximumItemCount = 0 });
+    }
+
+
     [Fact]
     public void BlankLineHandling_Skip_ignores_blank_lines()
     {
