@@ -173,7 +173,9 @@ public sealed class FixedWidthTransformer
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (EqualityComparer<TSource>.Default.Equals(item, default!))
+            // `is null` rather than default-equality: a value-type TSource is never null, and its
+            // default value (every field at its default) is a legitimate record.
+            if (item is null)
             {
                 throw new InvalidOperationException("Cannot transform a null source record.");
             }

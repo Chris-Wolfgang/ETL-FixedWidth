@@ -42,6 +42,14 @@ public sealed class FixedWidthStructRecordTests
 
 
 
+    private record struct QtyStruct
+    {
+        [FixedWidthField(0, 5, Alignment = FieldAlignment.Right, Pad = '0')]
+        public int Qty { get; set; }
+    }
+
+
+
     [Fact]
     public async Task Text_extractor_populates_a_struct_record()
     {
@@ -90,5 +98,33 @@ public sealed class FixedWidthStructRecordTests
 
         Assert.Equal("XY", record.Code);
         Assert.Equal(5, record.Count);
+    }
+
+
+
+    [Fact]
+    public async Task The_text_loader_writes_a_struct_record_whose_fields_are_all_default()
+    {
+        using var writer = new StringWriter { NewLine = "\n" };
+        using (var loader = new FixedWidthLoader<QtyStruct>(writer))
+        {
+            await loader.LoadAsync(new[] { new QtyStruct { Qty = 3 }, default }.ToAsyncEnumerable(), CancellationToken.None);
+        }
+
+        Assert.Equal("00003\n00000\n", writer.ToString());
+    }
+
+
+
+    [Fact]
+    public async Task The_transformer_passes_a_struct_record_whose_fields_are_all_default()
+    {
+        using var transformer = new FixedWidthTransformer<QtyStruct, int>(s => s.Qty + 1);
+
+        var results = await transformer
+            .TransformAsync(new[] { default(QtyStruct), new QtyStruct { Qty = 4 } }.ToAsyncEnumerable(), CancellationToken.None)
+            .ToListAsync();
+
+        Assert.Equal(new[] { 1, 5 }, results);
     }
 }
