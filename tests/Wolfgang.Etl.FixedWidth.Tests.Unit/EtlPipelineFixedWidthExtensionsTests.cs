@@ -499,6 +499,126 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     // Helpers
     // ------------------------------------------------------------------
 
+    [Fact]
+    public async Task Schema_setters_apply_a_code_defined_layout_on_both_ends()
+    {
+        var source = WriteTempFile("schema.txt", Content(("Alice", "Smith", 30)));
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .Schema(FirstNameOnly())
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .Schema(FirstNameOnly())
+            .RunAsync();
+
+        Assert.Equal("Alice     ", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+    }
+
+
+    [Fact]
+    public async Task OnError_setter_reports_each_skipped_line()
+    {
+        var source = WriteTempFile("onerror.txt", Content(("Alice", "Smith", 30)) + "short\n");
+        var errors = new List<FixedWidthError>();
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .MalformedLineHandling(MalformedLineHandling.Skip)
+            .OnError(errors.Add)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        var error = Assert.Single(errors);
+        Assert.Equal("short", error.RawContent);
+    }
+
+
+    [Fact]
+    public async Task StartByteOffset_on_a_path_source_resumes_from_the_checkpoint()
+    {
+        // Each line is 24 bytes (23 characters and a newline), so offset 24 is the start of Bob's line.
+        var source = WriteTempFile("resume.txt", Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)));
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .TrackByteOffset(true)
+            .StartByteOffset(24)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        Assert.Equal("Bob       Jones     025", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+        AssertReleased(source);
+    }
+
+
+    [Fact]
+    public async Task TrackByteOffset_on_a_reader_source_fails_when_the_pipeline_runs()
+    {
+        using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
+        using var targetWriter = new StringWriter();
+
+        var run = EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(reader)
+            .TrackByteOffset(true)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+    }
+
+
+    [Fact]
+    public void StartByteOffset_rejects_a_negative_offset()
+    {
+        using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
+        var builder = EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(reader);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.StartByteOffset(-1));
+    }
+
+
+    [Fact]
+    public async Task Schema_OnError_and_byte_offset_setters_apply_to_an_existing_extractor()
+    {
+        using var stream = StreamOver(Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)) + "short\n");
+        using var extractor = new FixedWidthExtractor<PersonRecord>(stream, new FixedWidthExtractorStreamOptions<PersonRecord> { MalformedLineHandling = MalformedLineHandling.Skip });
+        var errors = new List<FixedWidthError>();
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(extractor)
+            .Schema(FirstNameOnly())
+            .OnError(errors.Add)
+            .TrackByteOffset(true)
+            .StartByteOffset(24)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .Schema(FirstNameOnly())
+            .RunAsync();
+
+        // Resumed past Alice; "short" is too short for the 10-character field, so it is skipped
+        // and reported through the OnError callback set on the builder.
+        Assert.Equal("Bob       ", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+        Assert.Equal("short", Assert.Single(errors).RawContent);
+        Assert.Equal(48 + 6, extractor.CurrentByteOffset);
+    }
+
+
+    private static FixedWidthSchema FirstNameOnly()
+        => new FixedWidthSchemaBuilder<PersonRecord>()
+            .Field(r => r.FirstName, 0, 10)
+            .Build();
+
+
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
 

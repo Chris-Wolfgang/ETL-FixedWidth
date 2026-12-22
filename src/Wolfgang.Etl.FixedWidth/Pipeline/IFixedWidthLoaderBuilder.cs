@@ -90,4 +90,14 @@ public interface IFixedWidthLoaderBuilder<T> : IEtlPipelineSink
     /// <param name="isDryRun"><see langword="true"/> to run without writing output.</param>
     /// <returns>The same builder, for chaining.</returns>
     IFixedWidthLoaderBuilder<T> IsDryRun(bool isDryRun);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthLoaderOptions.Schema"/> — an explicit layout that overrides the
+    /// attribute-derived one, for a record type defined in code.
+    /// </summary>
+    /// <param name="schema">The schema to write with, or <see langword="null"/> to use the attributes.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    IFixedWidthLoaderBuilder<T> Schema(FixedWidthSchema? schema);
 }
