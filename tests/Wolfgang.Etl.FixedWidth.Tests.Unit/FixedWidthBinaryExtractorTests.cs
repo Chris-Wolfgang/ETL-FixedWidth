@@ -339,6 +339,22 @@ public sealed class FixedWidthBinaryExtractorTests
 
 
     [ExcludeFromCodeCoverage]
+    private sealed class NullableTextDateWithoutFormat
+    {
+        [FixedWidthBinaryField(0, 20, BinaryFieldType.Text)]
+        public DateTime? When { get; set; }
+    }
+
+
+    [ExcludeFromCodeCoverage]
+    private sealed class OneByteInteger
+    {
+        [FixedWidthBinaryField(0, 1, BinaryFieldType.Binary)]
+        public byte Value { get; set; }
+    }
+
+
+    [ExcludeFromCodeCoverage]
     private sealed class TooWideInteger
     {
         [FixedWidthBinaryField(0, 9, BinaryFieldType.Binary)]
@@ -439,6 +455,24 @@ public sealed class FixedWidthBinaryExtractorTests
         Assert.Contains(nameof(TextDateWithoutFormat.When), ex.Message, StringComparison.Ordinal);
         Assert.Contains("[FixedWidthBinaryField]", ex.Message, StringComparison.Ordinal);
         Assert.Contains("Format", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void GetResult_when_a_nullable_date_text_field_has_no_Format_throws_like_the_non_nullable_one()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => BinaryFieldMap.GetResult<NullableTextDateWithoutFormat>());
+
+        Assert.Contains("Format", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void GetResult_accepts_a_one_byte_binary_integer()
+    {
+        var map = BinaryFieldMap.GetResult<OneByteInteger>();
+
+        Assert.NotNull(map);
     }
 
 
