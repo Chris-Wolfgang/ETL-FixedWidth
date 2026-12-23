@@ -128,6 +128,10 @@ public sealed class FixedWidthDataReaderTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"))) { SkipItemCount = -1 });
         Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"))) { MaximumItemCount = 0 });
+
+        using var lowest = new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"))) { SkipItemCount = 0, MaximumItemCount = 1 };
+        Assert.Equal(0, lowest.SkipItemCount);
+        Assert.Equal(1, lowest.MaximumItemCount);
     }
 
 
@@ -432,6 +436,213 @@ public sealed class FixedWidthDataReaderTests
 
         Assert.True(reader.Read());
         Assert.Equal("é", reader.GetString(0));   // UTF-8 (the default) would have mis-decoded 0xE9
+    }
+
+
+    // Person with a "|" between columns: 28 field characters + 3 delimiters = 31.
+    private static string DelimitedLine(string first, string last, int age, string score)
+        => string.Format(CultureInfo.InvariantCulture, "{0,-10}|{1,-10}|{2:000}|{3,-5}", first, last, age, score);
+
+
+    [Fact]
+    public void FieldDelimiter_reads_each_field_from_between_the_delimiters()
+    {
+        using var reader = new FixedWidthDataReader<Person>(Src(DelimitedLine("Alice", "Smith", 30, "42")))
+        {
+            FieldDelimiter = "|",
+        };
+
+        Assert.True(reader.Read());
+        Assert.Equal("Alice", reader.GetString(0));
+        Assert.Equal("Smith", reader.GetString(1));
+        Assert.Equal(30, reader.GetInt32(2));
+        Assert.Equal(42, reader.GetValue(3));
+    }
+
+
+    [Fact]
+    public void FieldDelimiter_counts_the_delimiters_in_the_expected_width_of_a_short_or_blank_line()
+    {
+        using var shortLine = new FixedWidthDataReader<Person>(Src(Line("Alice", "Smith", 30, "42")))
+        {
+            FieldDelimiter = "|",
+        };
+        var tooShort = Assert.Throws<LineTooShortException>(() => shortLine.Read());
+        Assert.Equal(31, tooShort.ExpectedWidth);
+        Assert.Equal(28, tooShort.ActualWidth);
+
+        using var blank = new FixedWidthDataReader<Person>(Src(DelimitedLine("A", "1", 1, "1"), string.Empty, DelimitedLine("B", "2", 2, "2")))
+        {
+            FieldDelimiter = "|",
+        };
+        Assert.True(blank.Read());
+        var blankLine = Assert.Throws<LineTooShortException>(() => blank.Read());
+        Assert.Equal(31, blankLine.ExpectedWidth);
+        Assert.Equal(2, blankLine.LineNumber);
+    }
+
+
+    private sealed record Untrimmed
+    {
+        [FixedWidthField(0, 6, TrimValue = false)]
+        public string Code { get; set; } = string.Empty;
+    }
+
+
+    [Fact]
+    public void A_field_with_TrimValue_false_keeps_its_padding()
+    {
+        using var reader = new FixedWidthDataReader<Untrimmed>(new StringReader("AB    "));
+
+        Assert.True(reader.Read());
+        Assert.Equal("AB    ", reader.GetString(0));
+    }
+
+
+    [Fact]
+    public void Default_rows_count_toward_MaximumItemCount()
+    {
+        using var blank = new FixedWidthDataReader<Person>(Src(string.Empty, Line("A", "1", 1, "1")))
+        {
+            BlankLineHandling = BlankLineHandling.ReturnDefault,
+            MaximumItemCount = 1,
+        };
+        Assert.True(blank.Read());
+        Assert.True(blank.IsDBNull(0));
+        Assert.False(blank.Read());
+
+        using var malformed = new FixedWidthDataReader<Person>(Src("SHORT", Line("A", "1", 1, "1")))
+        {
+            MalformedLineHandling = MalformedLineHandling.ReturnDefault,
+            MaximumItemCount = 1,
+        };
+        Assert.True(malformed.Read());
+        Assert.False(malformed.Read());
+    }
+
+
+    [Fact]
+    public void A_malformed_line_after_a_good_row_returns_defaults_not_the_previous_values()
+    {
+        using var reader = new FixedWidthDataReader<Person>(Src(Line("Alice", "Smith", 30, "42"), "SHORT"))
+        {
+            MalformedLineHandling = MalformedLineHandling.ReturnDefault,
+        };
+
+        Assert.True(reader.Read());
+        Assert.True(reader.Read());
+        Assert.True(reader.IsDBNull(0));
+        Assert.Equal(0, reader.GetInt32(2));
+    }
+
+
+    [Fact]
+    public void After_Read_returns_false_at_the_maximum_there_is_no_current_row()
+    {
+        using var reader = new FixedWidthDataReader<Person>(Src(Line("A", "1", 1, "1"), Line("B", "2", 2, "2")))
+        {
+            MaximumItemCount = 1,
+        };
+
+        Assert.True(reader.Read());
+        Assert.False(reader.Read());
+        Assert.Throws<InvalidOperationException>(() => reader.GetValue(0));
+    }
+
+
+    [Fact]
+    public void GetValues_and_IsDBNull_need_a_current_row()
+    {
+        using var reader = Reader(Line("A", "1", 1, "1"));
+
+        Assert.Throws<InvalidOperationException>(() => reader.GetValues(new object[4]));
+        Assert.Throws<InvalidOperationException>(() => reader.IsDBNull(0));
+    }
+
+
+    [Fact]
+    public void GetValues_fills_only_as_many_values_as_the_buffer_holds()
+    {
+        using var reader = Reader(Line("Alice", "Smith", 30, "42"));
+        Assert.True(reader.Read());
+
+        var values = new object[2];
+
+        Assert.Equal(2, reader.GetValues(values));
+        Assert.Equal("Smith", values[1]);
+    }
+
+
+    [Fact]
+    public void GetChars_copies_from_the_field_offset_into_the_buffer_offset()
+    {
+        using var reader = Reader(Line("Alice", "Smith", 30, "42"));
+        Assert.True(reader.Read());
+        var buffer = new char[6];
+
+        Assert.Equal(3, reader.GetChars(0, 2, buffer, 1, 10));
+        Assert.Equal("\0ice\0\0", new string(buffer));
+        Assert.Equal(0, reader.GetChars(0, 5, buffer, 6, 10));   // both offsets at the end are allowed
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.GetChars(0, -1, buffer, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.GetChars(0, 6, buffer, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.GetChars(0, 0, buffer, -1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.GetChars(0, 0, buffer, 7, 1));
+    }
+
+
+    private sealed record CaseTwins
+    {
+        [FixedWidthField(0, 2)]
+        public string Code { get; set; } = string.Empty;
+
+        [FixedWidthField(1, 2)]
+        public string CODE { get; set; } = string.Empty;
+    }
+
+
+    [Fact]
+    public void GetOrdinal_prefers_an_exact_match_over_a_case_insensitive_one()
+    {
+        using var reader = new FixedWidthDataReader<CaseTwins>(new StringReader("AABB"));
+
+        Assert.Equal(1, reader.GetOrdinal("CODE"));
+        Assert.Equal(0, reader.GetOrdinal("Code"));
+        Assert.Equal(0, reader.GetOrdinal("code"));
+    }
+
+
+    [Fact]
+    public void A_nullable_column_reports_its_underlying_type_and_the_schema_table_is_invariant()
+    {
+        using var reader = Reader(Line("A", "1", 1, "1"));
+
+        Assert.Equal(typeof(int), reader.GetFieldType(3));
+        Assert.Equal("Int32", reader.GetDataTypeName(3));
+        Assert.Equal(CultureInfo.InvariantCulture, reader.GetSchemaTable().Locale);
+    }
+
+
+    [Fact]
+    public void A_stream_with_a_byte_order_mark_is_decoded_by_the_mark()
+    {
+        var data = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(Line("Alice", "Smith", 30, "42"))).ToArray();
+        using var reader = new FixedWidthDataReader<Person>(new MemoryStream(data), options: null);
+
+        Assert.True(reader.Read());
+        Assert.Equal("Alice", reader.GetString(0));
+    }
+
+
+    [Fact]
+    public void Read_logs_the_start_once()
+    {
+        var logger = new CapturingLogger<FixedWidthDataReader<Person>>();
+        using var reader = new FixedWidthDataReader<Person>(new StringReader(Line("A", "1", 1, "1") + "\n" + Line("B", "2", 2, "2")), logger);
+
+        reader.Read();
+        reader.Read();
+
+        Assert.Single(logger.Messages, m => m.Contains("started", StringComparison.OrdinalIgnoreCase));
     }
 
 
