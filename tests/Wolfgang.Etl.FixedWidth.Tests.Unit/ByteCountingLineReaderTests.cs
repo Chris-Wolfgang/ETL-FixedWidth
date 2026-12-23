@@ -126,6 +126,31 @@ public sealed class ByteCountingLineReaderTests
 
 
     [Fact]
+    public void Read_counts_the_bytes_of_the_character_it_returns()
+    {
+        // 'é' is two bytes in UTF-8 and 'A' one, so the count after each Read tells them apart.
+        using var reader = new ByteCountingLineReader(new StringReader("\u00e9A"), Encoding.UTF8);
+
+        Assert.Equal('\u00e9', reader.Read());
+        Assert.Equal(2, reader.BytesConsumed);
+        Assert.Equal('A', reader.Read());
+        Assert.Equal(3, reader.BytesConsumed);
+    }
+
+
+    [Fact]
+    public void Dispose_disposes_the_inner_reader()
+    {
+        var inner = new StringReader("AB");
+        var reader = new ByteCountingLineReader(inner, Encoding.ASCII);
+
+        reader.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => inner.Peek());
+    }
+
+
+    [Fact]
     public void PeekAndRead_when_called_advance_and_count_bytes()
     {
         using var reader = new ByteCountingLineReader(new StringReader("AB"), Encoding.ASCII);

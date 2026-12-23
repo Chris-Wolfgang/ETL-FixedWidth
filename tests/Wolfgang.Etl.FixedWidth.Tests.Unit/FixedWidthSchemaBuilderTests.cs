@@ -166,6 +166,49 @@ public sealed class FixedWidthSchemaBuilderTests
 
 
     [Fact]
+    public void Field_with_a_null_selector_throws_ArgumentNullException()
+    {
+        var builder = new FixedWidthSchemaBuilder<PlainPerson>();
+
+        Assert.Throws<ArgumentNullException>(() => builder.Field<string>(null!, 0, 10));
+    }
+
+
+    [Fact]
+    public void Field_numberStyles_and_the_Skip_message_reach_the_built_schema()
+    {
+        var schema = new FixedWidthSchemaBuilder<PlainRecordWithSkip>()
+            .Field(r => r.FirstName, 0, 10, numberStyles: NumberStyles.Any)
+            .Skip(1, 8, message: "DOB")
+            .Field(r => r.EmployeeNumber, 2, 6)
+            .Build();
+
+        Assert.Equal(NumberStyles.Any, schema.Fields[0].NumberStyles);
+        Assert.Equal("DOB", schema.Fields[1].SkipMessage);
+        Assert.Null(schema.Fields[2].NumberStyles);
+    }
+
+
+    [Fact]
+    public async Task A_builder_schema_with_a_skip_column_writes_a_delimiter_on_each_side_of_the_gap()
+    {
+        var schema = new FixedWidthSchemaBuilder<PlainRecordWithSkip>()
+            .Field(r => r.FirstName, 0, 10)
+            .Skip(1, 8)
+            .Field(r => r.EmployeeNumber, 2, 6)
+            .Build();
+        using var writer = new StringWriter { NewLine = "\n" };
+
+        using (var loader = new FixedWidthLoader<PlainRecordWithSkip>(writer, new FixedWidthLoaderOptions { Schema = schema, FieldDelimiter = "|" }))
+        {
+            await loader.LoadAsync(new[] { new PlainRecordWithSkip { FirstName = "Alice", EmployeeNumber = "E12345" } }.ToAsyncEnumerable(), CancellationToken.None);
+        }
+
+        Assert.Equal("Alice     |        |E12345\n", writer.ToString());
+    }
+
+
+    [Fact]
     public async Task Schema_overrides_attributes_when_set()
     {
         // PersonRecord's attributes map all three fields; this schema maps only FirstName, so Age stays default.
