@@ -27,6 +27,8 @@ dotnet add package Wolfgang.Etl.FixedWidth
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
+The licenses of the NuGet packages this library depends on are listed in `THIRD-PARTY-NOTICES.md` at the root of the published `.nupkg`. The release workflow generates it from the package's dependency closure (`scripts/third-party-notices.ps1`), so it always matches the version you install. The License audit workflow uploads the same file as an artifact on every run.
+
 ---
 
 ## 📚 Documentation
