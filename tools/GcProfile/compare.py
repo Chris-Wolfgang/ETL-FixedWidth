@@ -5,7 +5,8 @@ Usage: compare.py <run.json> <baseline.json>
 
 Fails (exit 1) when the per-record allocation exceeds the baseline reference by
 more than its tolerance, or when gen2 collections per million records exceed the
-baseline max (a retention leak). Prints a summary either way.
+baseline max (a retention leak), or when the run processed no records (a per-record
+figure from an empty run is meaningless). Prints a summary either way.
 """
 import json
 import sys
@@ -22,6 +23,10 @@ def main() -> int:
         base = json.load(f)
 
     failures = []
+
+    records = int(run.get("recordsProcessed") or 0)
+    if records <= 0:
+        failures.append(f"recordsProcessed is {records}: the run measured nothing")
 
     per_record = float(run["allocatedBytesPerRecord"])
     ref = float(base["allocatedBytesPerRecord"]["reference"])
