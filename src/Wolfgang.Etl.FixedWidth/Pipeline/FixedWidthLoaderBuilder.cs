@@ -131,6 +131,12 @@ internal sealed class FixedWidthLoaderBuilder<[DynamicallyAccessedMembers(Trimme
             loader = new FixedWidthLoader<T>(_stream, new FixedWidthLoaderStreamOptions(_options, _encoding));
             owned = loader;
         }
+        else if (_options.IsDryRun)
+        {
+            // Path sink on a dry run: the loader validates every record but writes nothing, so the
+            // target is not opened at all. Opening it (append: false) would truncate an existing file.
+            loader = new FixedWidthLoader<T>(TextWriter.Null, _options);
+        }
         else
         {
             // Path sink: the builder owns the writer it opens. Disposing it after the run flushes the
