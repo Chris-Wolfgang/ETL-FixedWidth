@@ -36,11 +36,14 @@ Protected files are the files that shape what CI checks:
 
 - `.github/workflows/*.yml` / `*.yaml`
 - `.editorconfig` (any folder), `*.globalconfig`, `*.ruleset`, `*.DotSettings`
-- `Directory.Build.props`, `Directory.Build.targets`, `BannedSymbols.txt` (repository root)
-- `coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`
-- `.github/license-audit/*.json`
+- `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` (any folder: MSBuild
+  imports the nearest one, so a nested copy overrides the root settings for its subtree)
+- `BannedSymbols.txt`, `coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `global.json`
+- `.github/license-audit/*.json`, `.github/requirements/*`, `.github/zizmor.yml`
+- `stryker-config.json` (any folder) and `benchmarks/**/scripts/regression-gate.py`: PR-run gates read
+  their thresholds from the PR's own checkout
 - `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`,
-  `scripts/third-party-notices.ps1`
+  `scripts/third-party-notices.ps1`, `scripts/normalize-trx.py`
 
 The guard's outcomes:
 
