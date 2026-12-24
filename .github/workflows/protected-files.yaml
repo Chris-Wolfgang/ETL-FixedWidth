@@ -30,12 +30,37 @@ jobs:
   guard:
     name: "Protected Files Guard"
     runs-on: ubuntu-latest
-    # Dependabot's bumps to protected files (e.g. Directory.Build.props) are legitimate;
-    # its identity is GitHub-controlled and not spoofable.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     timeout-minutes: 5
     steps:
+      - name: Skip only when every commit is Dependabot's
+        # A Dependabot PR's bumps (e.g. to a protected file) are legitimate, but the PR author
+        # stays dependabot[bot] whoever pushes later commits, so the author alone is not
+        # enough: a fix pushed onto the branch by anyone else gets classified as usual.
+        id: dependabot
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Capture first so a failed API call fails the step instead of reading as "no commits".
+          authors=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | (.author.login // "<no GitHub user>")')
+          if [ -z "$authors" ]; then
+            echo "::error::The commits API returned no commits for PR #$PR_NUMBER."
+            exit 1
+          fi
+          others=$( { grep -vxF 'dependabot[bot]' <<< "$authors" || true; } | sort -u | paste -sd, - )
+          if [ -z "$others" ]; then
+            echo "only=true" >> "$GITHUB_OUTPUT"
+            echo "Every commit in this Dependabot PR is Dependabot's - skipping."
+          else
+            echo "::notice::This Dependabot PR has commits by $others - checking it like any other PR."
+          fi
+
       - name: Classify the PR's changed files
+        if: steps.dependabot.outputs.only != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
