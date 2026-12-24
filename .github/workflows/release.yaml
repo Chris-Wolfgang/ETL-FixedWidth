@@ -1140,7 +1140,12 @@ jobs:
 
   trigger-docs:
     name: Build & Deploy Documentation
-    needs: validate-release
+    # After the NuGet push, not beside it: the deploy publishes versions/<tag>/,
+    # repoints versions/latest/ and the root versions.json, so it must not go live
+    # for a version that a failed gate (AOT smoke, .snupkg check, pack validation)
+    # or a failed push kept off NuGet. verify-docs-build already proved the docs
+    # build before publish-nuget ran. (#822)
+    needs: [validate-release, publish-nuget]
     permissions:
       contents: write  # Required by docfx.yaml to push to gh-pages branch
     uses: ./.github/workflows/docfx.yaml  # zizmor: ignore[self-repository]
