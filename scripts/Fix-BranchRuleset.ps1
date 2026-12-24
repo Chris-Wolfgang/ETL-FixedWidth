@@ -25,6 +25,12 @@
     Forwarded to Setup-BranchRuleset.ps1 when the ruleset is recreated (adds the
     required_linear_history rule and limits merges to squash/rebase).
 
+.PARAMETER SetupScript
+    Path to Setup-BranchRuleset.ps1. Default: next to this script. Generated
+    repositories delete that script after their first setup, so point this at a
+    repo-template checkout. The script checks the path exists before it changes
+    anything and stops if it does not.
+
 .EXAMPLE
     .\Fix-BranchRuleset.ps1
     Inspects and fixes rulesets for the current repository with interactive confirmation
@@ -52,8 +58,20 @@ param(
     [switch]$Force,
 
     [Parameter()]
-    [switch]$RequireLinearHistory
+    [switch]$RequireLinearHistory,
+
+    [Parameter()]
+    [string]$SetupScript = (Join-Path $PSScriptRoot "Setup-BranchRuleset.ps1")
 )
+
+# The replacement is created by Setup-BranchRuleset.ps1, so check for it before
+# any ruleset is renamed or disabled: finding it missing half-way would leave the
+# live ruleset renamed and other rulesets disabled.
+if (-not (Test-Path -LiteralPath $SetupScript -PathType Leaf)) {
+    Write-Host "Setup-BranchRuleset.ps1 not found at '$SetupScript'. Nothing was changed." -ForegroundColor Red
+    Write-Host "Generated repositories delete it after their first setup; pass -SetupScript <repo-template checkout>/scripts/Setup-BranchRuleset.ps1." -ForegroundColor Yellow
+    exit 1
+}
 
 # Check if gh CLI is installed
 try {
@@ -220,6 +238,7 @@ Write-Host ""
 $errors = 0
 $oldRuleset = $null      # the "Protect main branch" ruleset being replaced, if any
 $oldName = $null
+$disabled = @()          # other rulesets this run disabled, with their original enforcement
 
 function Invoke-RulesetUpdate {
     param([int]$Id, [hashtable]$Payload, [string]$What)
@@ -268,7 +287,9 @@ foreach ($item in $plan) {
                 }
             }
             "disable" {
-                if (-not (Invoke-RulesetUpdate -Id $rulesetId -Payload @{ enforcement = "disabled" } -What "Disabling ruleset [$rulesetId] '$($ruleset.name)'")) {
+                if (Invoke-RulesetUpdate -Id $rulesetId -Payload @{ enforcement = "disabled" } -What "Disabling ruleset [$rulesetId] '$($ruleset.name)'") {
+                    $disabled += [pscustomobject]@{ id = $rulesetId; name = $ruleset.name; enforcement = $ruleset.enforcement }
+                } else {
                     $errors++
                 }
             }
@@ -284,19 +305,10 @@ if ($errors -gt 0) {
 }
 
 # Step 2: create the replacement. Only then is the old ruleset removed.
-$setupScript = Join-Path $PSScriptRoot "Setup-BranchRuleset.ps1"
-if (-not (Test-Path $setupScript)) {
-    Write-Host "Setup-BranchRuleset.ps1 not found. Run it manually to create a fresh ruleset." -ForegroundColor Yellow
-    if ($oldRuleset) {
-        Write-Host "The previous ruleset is still active as '$($oldRuleset.name) (replacing)' [$($oldRuleset.id)]; delete it once the replacement exists." -ForegroundColor Yellow
-    }
-    Write-Host "View rulesets at: https://github.com/$Repository/settings/rules" -ForegroundColor Cyan
-    exit 1
-}
-
+# ($SetupScript was checked before anything changed.)
 Write-Host "Running Setup-BranchRuleset.ps1 to create a fresh ruleset..." -ForegroundColor Cyan
 Write-Host ""
-& $setupScript -Repository $Repository -RequireLinearHistory:$RequireLinearHistory
+& $SetupScript -Repository $Repository -RequireLinearHistory:$RequireLinearHistory
 $setupExit = $LASTEXITCODE
 
 if ($setupExit -ne 0) {
@@ -309,6 +321,12 @@ if ($setupExit -ne 0) {
             Write-Host "The previous ruleset is back in place, unchanged." -ForegroundColor Yellow
         } else {
             Write-Host "Could not restore the name; the previous ruleset is still active as '$oldName (replacing)' [$($oldRuleset.id)]. Rename it by hand at https://github.com/$Repository/settings/rules" -ForegroundColor Red
+        }
+    }
+    # Put back the other rulesets this run disabled, at their original enforcement.
+    foreach ($r in $disabled) {
+        if (-not (Invoke-RulesetUpdate -Id $r.id -Payload @{ enforcement = $r.enforcement } -What "Re-enabling [$($r.id)] '$($r.name)' ($($r.enforcement))")) {
+            Write-Host "Could not re-enable [$($r.id)] '$($r.name)'; set it back to '$($r.enforcement)' by hand at https://github.com/$Repository/settings/rules" -ForegroundColor Red
         }
     }
     exit 1
