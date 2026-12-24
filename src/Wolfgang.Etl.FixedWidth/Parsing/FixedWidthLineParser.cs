@@ -213,6 +213,26 @@ internal static class FixedWidthLineParser
 
 
     /// <summary>
+    /// A right-aligned zero pad goes after a leading sign, not before it: -42 in five
+    /// digits is written <c>-0042</c>, which parses back, where <c>00-42</c> does not.
+    /// Returns <see langword="false"/> (writing nothing) for every other field.
+    /// </summary>
+    private static bool TryWriteSignBeforeZeroPad(TextWriter writer, FixedWidthFieldAttribute attr, string text, int padCount)
+    {
+        if (attr.Alignment != FieldAlignment.Right || attr.Pad != '0' || padCount <= 0 || text.Length == 0 || (text[0] != '-' && text[0] != '+'))
+        {
+            return false;
+        }
+
+        writer.Write(text[0]);
+        WritePadding(writer, attr.Pad, padCount);
+        writer.Write(text.Substring(1));
+        return true;
+    }
+
+
+
+    /// <summary>
     /// Writes a single data field directly to <paramref name="writer"/> as
     /// "value + padding" (or "padding + value" for right-aligned fields), avoiding
     /// the intermediate <see cref="string.PadLeft(int,char)"/> /
@@ -256,7 +276,25 @@ internal static class FixedWidthLineParser
             );
         }
 
+        WritePaddedText(writer, attr, text);
+    }
+
+
+
+    /// <summary>
+    /// Writes <paramref name="text"/> padded to the field's full width with its
+    /// <see cref="FixedWidthFieldAttribute.Pad"/> character on the side
+    /// <see cref="FixedWidthFieldAttribute.Alignment"/> selects.
+    /// </summary>
+    private static void WritePaddedText(TextWriter writer, FixedWidthFieldAttribute attr, string text)
+    {
         var padCount = attr.Length - text.Length;
+
+        if (TryWriteSignBeforeZeroPad(writer, attr, text, padCount))
+        {
+            return;
+        }
+
 #if NET5_0_OR_GREATER
         // Stack-allocate the full padded field so it can be written in a single
         // call when small enough — fields up to 256 chars use the stack path.
@@ -431,7 +469,7 @@ internal static class FixedWidthLineParser
         var start = descriptor.Start + (delimiterWidth * descriptor.AbsoluteColumnIndex);
         var raw = line.AsMemory().Slice(start, attr.Length);
         var value = attr.TrimValue
-            ? raw.TrimMemory()
+            ? raw.TrimField(attr)
             : raw;
 
         try
