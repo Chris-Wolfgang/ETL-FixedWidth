@@ -653,7 +653,9 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
         {
             token.ThrowIfCancellationRequested();
 
-            if (EqualityComparer<TRecord>.Default.Equals(item, default!))
+            // `is null` rather than default-equality: a value-type TRecord is never null, and its
+            // default value (every field at its default) is a legitimate record.
+            if (item is null)
             {
                 throw LogAndCreateNullRecordError();
             }
