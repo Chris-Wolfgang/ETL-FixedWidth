@@ -7,7 +7,8 @@ allocatedBytes is the hard gate (deterministic): a per-scenario allocation jump
 beyond allocTolerancePercent fails (exit 1). medianMs is advisory: wall-clock on
 shared runners is too noisy to gate on, so a latency past latencyTolerancePercent
 is flagged but does not fail the job. A new scenario missing from the baseline
-also fails (the baseline must be updated deliberately).
+also fails (the baseline must be updated deliberately), and so do an empty run and
+a baseline scenario the run did not report (removed or not run).
 """
 import json
 import sys
@@ -28,6 +29,12 @@ def main() -> int:
     baselines = base["scenarios"]
 
     failures = []
+    if not run:
+        failures.append("the run reported no scenarios")
+    reported = {row["scenario"] for row in run}
+    for name in sorted(set(baselines) - reported):
+        failures.append(f"{name}: in the baseline but missing from the run (remove it from docs/shadow-baseline.json if it was deleted)")
+        print(f"{name}: NOT RUN")
     for row in run:
         name = row["scenario"]
         if name not in baselines:
