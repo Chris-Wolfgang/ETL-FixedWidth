@@ -737,7 +737,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             var descriptor = _fieldMap.Descriptors[i];
             var start = descriptor.Start + (delimiterWidth * descriptor.AbsoluteColumnIndex);
             var raw = line.AsMemory().Slice(start, descriptor.Attribute.Length);
-            var value = descriptor.Attribute.TrimValue ? raw.TrimMemory() : raw;
+            var value = descriptor.Attribute.TrimValue ? raw.TrimField(descriptor.Attribute) : raw;
 
             try
             {
