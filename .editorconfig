@@ -41,6 +41,12 @@ dotnet_diagnostic.SA0001.severity = none
 # .NET Code Analysis Rules
 # Enable .NET analyzers with conservative defaults
 dotnet_analyzer_diagnostic.severity = suggestion
+# Trim / Native AOT / single-file analyzers (IL2xxx / IL3xxx) stay at warning so a
+# regression in the annotated library fails the Release build, not only the AOT
+# smoke job (ADR 0005).
+dotnet_analyzer_diagnostic.category-Trimming.severity = warning
+dotnet_analyzer_diagnostic.category-AOT.severity = warning
+dotnet_analyzer_diagnostic.category-SingleFile.severity = warning
 
 # IDE (Code Style) Rules
 dotnet_diagnostic.IDE0005.severity = suggestion   # Remove unnecessary usings
