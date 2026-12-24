@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 
 namespace Wolfgang.Etl.FixedWidth;
@@ -23,5 +24,10 @@ public sealed record FixedWidthDataReaderOptions
     /// Gets the <see cref="System.Text.Encoding"/> used to decode the input stream.
     /// Defaults to <see cref="System.Text.Encoding.UTF8"/>.
     /// </summary>
-    public Encoding Encoding { get; init; } = Encoding.UTF8;
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public Encoding Encoding
+    {
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = Encoding.UTF8;
 }

@@ -88,6 +88,17 @@ public class FixedWidthStandaloneOptionsRecordTests
 
 
     [Fact]
+    public void Init_when_Encoding_is_null_throws_like_the_stream_options_records()
+    {
+        Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryExtractorOptions { Encoding = null! });
+        Assert.Throws<ArgumentNullException>(() => new FixedWidthBinaryLoaderOptions { Encoding = null! });
+        Assert.Throws<ArgumentNullException>(() => new FixedWidthMultiRecordExtractorOptions { Encoding = null! });
+        Assert.Throws<ArgumentNullException>(() => new FixedWidthDataReaderOptions { Encoding = null! });
+    }
+
+
+
+    [Fact]
     public void Projection_when_every_shared_setting_is_set_carries_each_to_the_base_record()
     {
         var policy = AnyPolicy;
