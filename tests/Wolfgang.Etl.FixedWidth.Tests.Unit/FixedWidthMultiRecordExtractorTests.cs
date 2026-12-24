@@ -118,6 +118,20 @@ public sealed class FixedWidthMultiRecordExtractorTests
 
 
     [Fact]
+    public async Task An_unmatched_line_is_kept_out_of_the_message_and_carried_in_Data()
+    {
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader("Z-unknown\n"))
+            .When(l => l[0] == 'D', typeof(DetailRecord));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(async () =>
+            await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+
+        Assert.DoesNotContain("Z-unknown", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("Z-unknown", ex.Data["LineContent"]);
+    }
+
+
+    [Fact]
     public async Task Unmatched_line_skipped_when_configured()
     {
         using var extractor = new FixedWidthMultiRecordExtractor(new StringReader("D00000001John Smith\nZ-unknown\n"))

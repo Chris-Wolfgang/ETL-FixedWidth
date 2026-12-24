@@ -533,10 +533,15 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
                     continue;
                 }
 
+                // The line itself stays out of the message (it may hold personal data that ends up
+                // in logs); callers that need it read it from Data["LineContent"].
                 throw new InvalidDataException
                 (
-                    $"Line {_currentLineNumber} matched no registered record type: '{line}'."
-                );
+                    $"Line {_currentLineNumber} matched no registered record type."
+                )
+                {
+                    Data = { ["LineContent"] = line },
+                };
             }
 
             if (dataLinesSkipped < SkipItemCount)
