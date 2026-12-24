@@ -128,7 +128,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// <param name="options">The parsing configuration. <see langword="null"/> (the default) keeps every default. The reader has already decoded its bytes, so this is the base record without an <c>Encoding</c>.</param>
     /// <param name="logger">An optional logger.</param>
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
-    [SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Shipped shape: the Stream overload keeps its optional options/logger for source compatibility until the constructor set is settled in the 2026-12-15 removal wave (#373 / #343).")]
+    [SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Shipped shape: the Stream overload keeps its optional options/logger for source compatibility until the constructor set is settled in the removal wave (#373 / #343, not before 2027-01-15).")]
     public FixedWidthExtractor
     (
         TextReader reader,
