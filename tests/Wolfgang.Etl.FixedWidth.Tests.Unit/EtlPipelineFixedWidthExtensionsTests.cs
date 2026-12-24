@@ -289,13 +289,32 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
             .IsDryRun(true)
             .RunAsync();
 
-        // A dry run validates but writes nothing — the file is created empty.
-        Assert.Equal(string.Empty, File.ReadAllText(target));
+        // A dry run validates but writes nothing: the target is never opened, so it is not created.
+        Assert.False(File.Exists(target));
 
         // The configured converters, not the defaults, did the validation.
         Assert.Equal(3, valueCalls);
         Assert.Equal(3, headerCalls);
     }
+
+
+    [Fact]
+    public async Task A_dry_run_leaves_an_existing_target_file_untouched()
+    {
+        var source = WriteTempFile("dry-keep.txt", Content(("Alice", "Smith", 30)));
+        var target = WriteTempFile("dry-keep-out.txt", "YESTERDAY\n");
+        var before = File.ReadAllBytes(target);
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .FixedWidthLoader<PersonRecord>(target)
+            .IsDryRun(true)
+            .RunAsync();
+
+        Assert.Equal(before, File.ReadAllBytes(target));
+    }
+
 
 
     [Fact]

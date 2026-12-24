@@ -84,7 +84,8 @@ public interface IFixedWidthLoaderBuilder<T> : IEtlPipelineSink
 
     /// <summary>
     /// Sets <see cref="FixedWidthLoader{T}.IsDryRun"/> — when enabled the pipeline runs and validates but
-    /// writes nothing to the output.
+    /// writes nothing to the output. A path target is not opened on a dry run, so an existing file keeps
+    /// its contents and a missing one is not created.
     /// </summary>
     /// <param name="isDryRun"><see langword="true"/> to run without writing output.</param>
     /// <returns>The same builder, for chaining.</returns>
