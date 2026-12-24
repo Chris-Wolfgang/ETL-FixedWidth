@@ -26,7 +26,12 @@ public sealed record FixedWidthBinaryExtractorOptions
     /// Gets the <see cref="System.Text.Encoding"/> used to decode text fields out of each binary record.
     /// Defaults to <see cref="System.Text.Encoding.ASCII"/>.
     /// </summary>
-    public Encoding Encoding { get; init; } = Encoding.ASCII;
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public Encoding Encoding
+    {
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = Encoding.ASCII;
 
 
 
