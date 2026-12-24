@@ -240,8 +240,10 @@ because we're not on github.io).
 
 For workflow-level issues (failed deploys, stale `versions.json`,
 missing version subtrees), the `docfx.yaml` run's per-step output is
-the canonical place to look. `scripts/Validate-DocsDeploy.ps1` runs
-at the end of every deploy and catches structural drift.
+the canonical place to look. Run `pwsh ./scripts/Validate-DocsDeploy.ps1`
+after a deploy to check the structure of what is on `origin/gh-pages`
+(root files, `versions.json`, every version folder, the picker script).
+No workflow runs it; it is a manual check.
 
 ---
 
