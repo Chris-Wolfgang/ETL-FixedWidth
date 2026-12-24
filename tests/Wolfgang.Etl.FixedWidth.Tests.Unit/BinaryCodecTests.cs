@@ -30,6 +30,8 @@ public sealed class BinaryCodecTests
     [InlineData("123F", 0, "123")]     // unsigned nibble F -> positive
     [InlineData("123D", 0, "-123")]    // negative sign nibble D
     [InlineData("123B", 0, "-123")]    // negative sign nibble B
+    [InlineData("123A", 0, "123")]     // 0xA is the lowest sign nibble, and positive
+    [InlineData("123E", 0, "123")]     // positive sign nibble E
     [InlineData("0123456C", 2, "1234.56")]   // PIC S9(5)V99, 4 bytes, scale 2
     [InlineData("0C", 0, "0")]
     [InlineData("5C", 0, "5")]          // single byte: one digit + sign
@@ -268,6 +270,31 @@ public sealed class BinaryCodecTests
     [InlineData(-1L, false, 1)]      // negative into unsigned
     public void BinaryInteger_encode_just_out_of_range_throws(long value, bool signed, int byteLength)
         => Assert.Throws<OverflowException>(() => BinaryInteger.Encode(value, signed, new byte[byteLength]));
+
+
+    [Fact]
+    public void An_8_byte_unsigned_field_takes_any_non_negative_long_and_rejects_a_negative_one()
+    {
+        foreach (var value in new[] { 0L, 5L, long.MaxValue })
+        {
+            var buffer = new byte[8];
+            BinaryInteger.Encode(value, signed: false, buffer);
+
+            Assert.Equal((ulong)value, BinaryInteger.DecodeUnsigned(buffer));
+        }
+        Assert.Throws<OverflowException>(() => BinaryInteger.Encode(-1L, signed: false, new byte[8]));
+    }
+
+
+    [Theory]
+    [InlineData(true, "2-byte signed")]
+    [InlineData(false, "2-byte unsigned")]
+    public void The_overflow_message_names_the_field_width_and_signedness(bool signed, string expected)
+    {
+        var ex = Assert.Throws<OverflowException>(() => BinaryInteger.Encode(70000L, signed, new byte[2]));
+
+        Assert.Contains(expected, ex.Message, StringComparison.Ordinal);
+    }
 
 
     [Fact]
