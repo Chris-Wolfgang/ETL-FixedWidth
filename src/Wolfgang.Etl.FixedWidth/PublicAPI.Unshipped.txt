@@ -1,3 +1,8 @@
 #nullable enable
 *REMOVED*override Wolfgang.Etl.FixedWidth.FixedWidthExtractor<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport!>! progress) -> Wolfgang.Etl.Abstractions.IProgressTimer!
 *REMOVED*override Wolfgang.Etl.FixedWidth.FixedWidthLoader<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport!>! progress) -> Wolfgang.Etl.Abstractions.IProgressTimer!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.OnError(System.Action<Wolfgang.Etl.FixedWidth.FixedWidthError!>? onError) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema? schema) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.StartByteOffset(long offset) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.TrackByteOffset(bool trackByteOffset) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema? schema) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!

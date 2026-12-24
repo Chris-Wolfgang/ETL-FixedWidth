@@ -118,4 +118,47 @@ public interface IFixedWidthExtractorBuilder<T> : IEtlPipeline<T>
     /// <param name="delimiter">The field delimiter, or <see langword="null"/> for none.</param>
     /// <returns>The same builder, for chaining.</returns>
     IFixedWidthExtractorBuilder<T> FieldDelimiter(string? delimiter);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthExtractorOptions{TRecord}.Schema"/> — an explicit layout that
+    /// overrides the attribute-derived one, for a record type defined in code.
+    /// </summary>
+    /// <param name="schema">The schema to parse with, or <see langword="null"/> to use the attributes.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    IFixedWidthExtractorBuilder<T> Schema(FixedWidthSchema? schema);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthExtractorOptions{TRecord}.OnError"/> — a callback for each
+    /// record-level error, for example to dead-letter malformed lines.
+    /// </summary>
+    /// <param name="onError">The callback, or <see langword="null"/> for none.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    IFixedWidthExtractorBuilder<T> OnError(Action<FixedWidthError>? onError);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthExtractorOptions{TRecord}.TrackByteOffset"/> — whether byte offsets are
+    /// tracked so a run can be checkpointed. Needs a byte source: the path and stream factories, or an
+    /// extractor built from a <see cref="System.IO.Stream"/>. A reader source throws
+    /// <see cref="InvalidOperationException"/> when the pipeline runs.
+    /// </summary>
+    /// <param name="trackByteOffset"><see langword="true"/> to track byte offsets.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    IFixedWidthExtractorBuilder<T> TrackByteOffset(bool trackByteOffset);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthExtractorOptions{TRecord}.StartByteOffset"/> — the checkpoint to resume
+    /// from. Needs a seekable byte source, as <see cref="TrackByteOffset(bool)"/> does.
+    /// </summary>
+    /// <param name="offset">The byte offset to seek to before reading the first record.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> is negative.</exception>
+    IFixedWidthExtractorBuilder<T> StartByteOffset(long offset);
 }
