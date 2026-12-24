@@ -145,6 +145,30 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
 
 
 
+    public IFixedWidthExtractorBuilder<T> Schema(FixedWidthSchema? schema) => Set(o => o with { Schema = schema }, Touched.Schema);
+
+
+
+    public IFixedWidthExtractorBuilder<T> OnError(Action<FixedWidthError>? onError) => Set(o => o with { OnError = onError }, Touched.OnError);
+
+
+
+    public IFixedWidthExtractorBuilder<T> TrackByteOffset(bool trackByteOffset) => Set(o => o with { TrackByteOffset = trackByteOffset }, Touched.TrackByteOffset);
+
+
+
+    public IFixedWidthExtractorBuilder<T> StartByteOffset(long offset)
+    {
+        if (offset < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(offset), offset, "StartByteOffset cannot be negative.");
+        }
+
+        return Set(o => o with { StartByteOffset = offset }, Touched.StartByteOffset);
+    }
+
+
+
     public IEtlPipeline<TOut> Through<TOut>(ITransformAsync<T, TOut> transformer) where TOut : notnull => Pipeline().Through(transformer);
 
 
@@ -194,6 +218,10 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
         if (_touched.HasFlag(Touched.ValueParser)) { existing.ValueParser = _options.ValueParser; }
         if (_touched.HasFlag(Touched.FieldSeparator)) { existing.FieldSeparator = _options.FieldSeparator; }
         if (_touched.HasFlag(Touched.FieldDelimiter)) { existing.FieldDelimiter = _options.FieldDelimiter; }
+        if (_touched.HasFlag(Touched.Schema)) { existing.Schema = _options.Schema; }
+        if (_touched.HasFlag(Touched.OnError)) { existing.OnError = _options.OnError; }
+        if (_touched.HasFlag(Touched.TrackByteOffset)) { existing.TrackByteOffset = _options.TrackByteOffset; }
+        if (_touched.HasFlag(Touched.StartByteOffset)) { existing.StartByteOffset = _options.StartByteOffset; }
     }
 #pragma warning restore CS0618
 
@@ -212,6 +240,10 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
         ValueParser = 1 << 5,
         FieldSeparator = 1 << 6,
         FieldDelimiter = 1 << 7,
+        Schema = 1 << 8,
+        OnError = 1 << 9,
+        TrackByteOffset = 1 << 10,
+        StartByteOffset = 1 << 11,
     }
 
 
@@ -267,6 +299,23 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
             // extractor (to release its internal reader); the caller retains the stream.
             extractor = new FixedWidthExtractor<T>(_stream, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
             ownedResources = new object?[] { extractor };
+        }
+        else if (_options.TrackByteOffset || _options.StartByteOffset > 0)
+        {
+            // Path source with byte offsets: those need the Stream constructor (a reader has no byte
+            // position), so open the file as a stream. The extractor leaves it open, so the builder
+            // disposes the extractor (its internal reader) and then the file.
+            var file = new FileStream(_path!, FileMode.Open, FileAccess.Read, FileShare.Read, PathBufferSize);
+            try
+            {
+                extractor = new FixedWidthExtractor<T>(file, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
+            }
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
+            ownedResources = new object?[] { extractor, file };
         }
         else
         {

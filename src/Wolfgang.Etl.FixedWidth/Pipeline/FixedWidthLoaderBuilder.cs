@@ -114,6 +114,10 @@ internal sealed class FixedWidthLoaderBuilder<[DynamicallyAccessedMembers(Trimme
 
 
 
+    public IFixedWidthLoaderBuilder<T> Schema(FixedWidthSchema? schema) => Set(o => o with { Schema = schema });
+
+
+
     public Task RunAsync(IProgress<EtlPipelineProgress>? progress = null, CancellationToken token = default)
     {
         FixedWidthLoader<T> loader;
