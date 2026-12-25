@@ -863,11 +863,13 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
         // Byte-offset checkpoint/resume (#31): when tracking is enabled, read through a byte-counting
         // decorator (and seek first when resuming). When it is not, activeReader is the plain reader
         // and the hot path is unchanged. On resume the header is already behind us, so it is not re-skipped.
+        // The byte-order mark is read on a resume too: the text after the checkpoint is in the encoding
+        // that mark named on the first run (#882).
         var resuming = _startByteOffset > 0;
-        var preambleBytes = ByteOffsetTrackingEnabled && _offsetStream != null && _offsetEncoding != null && !resuming
-            ? await DetectPreambleBytesAsync(_offsetStream, _offsetEncoding, token).ConfigureAwait(false)
-            : 0L;
-        var activeReader = InitializeReadPosition(preambleBytes, out var byteCounter);
+        var preamble = ByteOffsetTrackingEnabled && _offsetStream != null && _offsetEncoding != null
+            ? await DetectPreambleAsync(_offsetStream, _offsetEncoding, token).ConfigureAwait(false)
+            : null;
+        var activeReader = InitializeReadPosition(preamble, out var byteCounter);
 
         // Metrics (#30, #275): sampled once per operation from the instruments. When no MeterListener
         // is subscribed the extract loop runs no metric code — the per-line/record calls below are
@@ -1344,12 +1346,14 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// Sets up the reader used for this extraction. When byte-offset tracking is off, returns the
     /// plain reader (the hot path is unchanged). When on, wraps it in a <see cref="ByteCountingLineReader"/>,
     /// seeking the stream first for a resume and accounting for any byte-order-mark preamble on a fresh run.
+    /// Bytes are counted, and a resumed stream decoded, in the encoding the stream's byte-order mark names
+    /// (<paramref name="preamble"/>), which is the encoding the internal reader decodes the first run with.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Byte tracking was requested without a <see cref="Stream"/> constructor, or a non-zero
     /// <see cref="StartByteOffset"/> was set on a non-seekable stream.
     /// </exception>
-    private TextReader InitializeReadPosition(long freshRunPreambleBytes, out ByteCountingLineReader? counter)
+    private TextReader InitializeReadPosition(StreamPreamble? preamble, out ByteCountingLineReader? counter)
     {
         counter = null;
         if (!ByteOffsetTrackingEnabled)
@@ -1357,7 +1361,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
             return _reader;
         }
 
-        if (_offsetStream is null || _offsetEncoding is null)
+        if (_offsetStream is null || _offsetEncoding is null || preamble is null)
         {
             throw new InvalidOperationException
             (
@@ -1374,18 +1378,19 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
             }
 
             // Discard the original reader's buffer and re-read from the checkpoint. No BOM detection
-            // mid-file; the byte offset already accounts for the preamble consumed on the first run.
+            // mid-file; the byte offset already accounts for the preamble consumed on the first run, and
+            // the text is decoded in the encoding that preamble named.
             _reader.Dispose();
             _offsetStream.Seek(_startByteOffset, SeekOrigin.Begin);
-            var seekedReader = new StreamReader(_offsetStream, _offsetEncoding, detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
-            counter = new ByteCountingLineReader(seekedReader, _offsetEncoding, _startByteOffset);
+            var seekedReader = new StreamReader(_offsetStream, preamble.Encoding, detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
+            counter = new ByteCountingLineReader(seekedReader, preamble.Encoding, _startByteOffset);
             _resumeReader = counter;
         }
         else
         {
             // Fresh run: the original StreamReader will skip a leading BOM, so seed the counter with
             // the preamble length to keep reported offsets aligned with actual stream bytes.
-            counter = new ByteCountingLineReader(_reader, _offsetEncoding, freshRunPreambleBytes);
+            counter = new ByteCountingLineReader(_reader, preamble.Encoding, preamble.TextStart);
         }
 
         Interlocked.Exchange(ref _currentByteOffset, counter.BytesConsumed);
@@ -1395,19 +1400,19 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
 
 
     /// <summary>
-    /// Returns the absolute stream offset of the first character the internal
-    /// <see cref="StreamReader"/> will decode: the stream's starting <see cref="Stream.Position"/>
-    /// plus the length of the byte-order mark it will silently skip. The reader skips
-    /// <paramref name="encoding"/>'s own preamble and, because it is created with
-    /// <c>detectEncodingFromByteOrderMarks: true</c>, any UTF-8/16/32 BOM, even when the configured
-    /// encoding has no preamble (for example <c>new UTF8Encoding(false)</c>). Returns 0 when the
-    /// stream is not seekable. The stream position is restored.
+    /// Reads the byte-order mark at the stream's current <see cref="Stream.Position"/> the way the internal
+    /// <see cref="StreamReader"/> does, and returns where the text starts and which encoding it is in. The
+    /// reader skips <paramref name="encoding"/>'s own preamble and, because it is created with
+    /// <c>detectEncodingFromByteOrderMarks: true</c>, any UTF-8/16/32 BOM, even when the configured encoding
+    /// has no preamble (for example <c>new UTF8Encoding(false)</c>). A BOM for another encoding switches the
+    /// reader to that encoding (#882), so the byte counter must count with it too. Returns the stream's
+    /// position and <paramref name="encoding"/> when the stream is not seekable. The stream position is restored.
     /// </summary>
-    private static async Task<long> DetectPreambleBytesAsync(Stream stream, Encoding encoding, CancellationToken token)
+    private static async Task<StreamPreamble> DetectPreambleAsync(Stream stream, Encoding encoding, CancellationToken token)
     {
         if (!stream.CanSeek)
         {
-            return 0;
+            return new StreamPreamble(0, encoding);
         }
 
         var origin = stream.Position;
@@ -1426,34 +1431,93 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
 
         stream.Seek(origin, SeekOrigin.Begin);
 
-        return origin + SkippedBomLength(probe, read, encoding.GetPreamble());
+        var length = DetectByteOrderMark(probe, read, encoding, out var textEncoding);
+        return new StreamPreamble(origin + length, textEncoding);
     }
 
 
 
     /// <summary>
     /// The number of leading bytes a <see cref="StreamReader"/> created with
-    /// <c>detectEncodingFromByteOrderMarks: true</c> skips: the configured encoding's preamble when the
-    /// data starts with it, otherwise a detected UTF-32 LE/BE, UTF-8 or UTF-16 LE/BE byte-order mark.
+    /// <c>detectEncodingFromByteOrderMarks: true</c> skips, and the encoding it then decodes with: the
+    /// configured encoding when the data starts with its own preamble, otherwise the encoding of a detected
+    /// UTF-32 LE/BE, UTF-8 or UTF-16 LE/BE byte-order mark (the configured encoding when it is that same
+    /// encoding), and the configured encoding when there is no mark.
     /// </summary>
-    private static int SkippedBomLength(byte[] probe, int read, byte[] preamble)
+    private static int DetectByteOrderMark(byte[] probe, int read, Encoding configured, out Encoding textEncoding)
     {
+        var preamble = configured.GetPreamble();
         if (preamble.Length > 0 && StartsWith(probe, read, preamble))
         {
+            textEncoding = configured;
             return preamble.Length;
         }
 
-        if (StartsWith(probe, read, 0xFF, 0xFE, 0x00, 0x00) || StartsWith(probe, read, 0x00, 0x00, 0xFE, 0xFF))
+        if (StartsWith(probe, read, 0xFF, 0xFE, 0x00, 0x00))
         {
+            textEncoding = SameOrDetected(configured, Utf32LittleEndianCodePage, new UTF32Encoding(bigEndian: false, byteOrderMark: true));
+            return 4;
+        }
+
+        if (StartsWith(probe, read, 0x00, 0x00, 0xFE, 0xFF))
+        {
+            textEncoding = SameOrDetected(configured, Utf32BigEndianCodePage, new UTF32Encoding(bigEndian: true, byteOrderMark: true));
             return 4;
         }
 
         if (StartsWith(probe, read, 0xEF, 0xBB, 0xBF))
         {
+            textEncoding = SameOrDetected(configured, Utf8CodePage, Encoding.UTF8);
             return 3;
         }
 
-        return StartsWith(probe, read, 0xFF, 0xFE) || StartsWith(probe, read, 0xFE, 0xFF) ? 2 : 0;
+        if (StartsWith(probe, read, 0xFF, 0xFE))
+        {
+            textEncoding = SameOrDetected(configured, Utf16LittleEndianCodePage, Encoding.Unicode);
+            return 2;
+        }
+
+        if (StartsWith(probe, read, 0xFE, 0xFF))
+        {
+            textEncoding = SameOrDetected(configured, Utf16BigEndianCodePage, Encoding.BigEndianUnicode);
+            return 2;
+        }
+
+        textEncoding = configured;
+        return 0;
+    }
+
+
+
+    // Keeps the caller's encoding instance (its fallbacks and settings) when the mark names the same
+    // encoding, and otherwise uses the encoding the mark names.
+    private static Encoding SameOrDetected(Encoding configured, int codePage, Encoding detected)
+        => configured.CodePage == codePage ? configured : detected;
+
+
+
+    private const int Utf8CodePage = 65001;
+    private const int Utf16LittleEndianCodePage = 1200;
+    private const int Utf16BigEndianCodePage = 1201;
+    private const int Utf32LittleEndianCodePage = 12000;
+    private const int Utf32BigEndianCodePage = 12001;
+
+
+
+    /// <summary>Where the text of a byte-tracked stream starts, and the encoding it is in.</summary>
+    private sealed class StreamPreamble
+    {
+        public StreamPreamble(long textStart, Encoding encoding)
+        {
+            TextStart = textStart;
+            Encoding = encoding;
+        }
+
+        /// <summary>The absolute stream offset just past the byte-order mark.</summary>
+        public long TextStart { get; }
+
+        /// <summary>The encoding the reader decodes the text with.</summary>
+        public Encoding Encoding { get; }
     }
 
 
