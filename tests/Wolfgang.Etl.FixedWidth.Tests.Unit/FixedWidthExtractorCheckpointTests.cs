@@ -79,6 +79,68 @@ public sealed class FixedWidthExtractorCheckpointTests
     }
 
 
+    public static TheoryData<string, long, long> ForeignByteOrderMarks => new()
+    {
+        // 2-byte mark, then two 9-char lines of 2 bytes per char.
+        { "utf-16le", 20, 38 },
+        { "utf-16be", 20, 38 },
+
+        // 4-byte mark, then two 9-char lines of 4 bytes per char.
+        { "utf-32le", 40, 76 },
+    };
+
+
+    private static Encoding EncodingNamed(string name) => name switch
+    {
+        "utf-16le" => new UnicodeEncoding(bigEndian: false, byteOrderMark: true),
+        "utf-16be" => new UnicodeEncoding(bigEndian: true, byteOrderMark: true),
+        _ => new UTF32Encoding(bigEndian: false, byteOrderMark: true),
+    };
+
+
+    [Theory]
+    [MemberData(nameof(ForeignByteOrderMarks))]
+    public async Task A_byte_order_mark_for_another_encoding_is_counted_in_that_encoding(string dataEncoding, long first, long second)
+    {
+        // The reader switches to the encoding the mark names (#882), so the counter must count with it
+        // rather than with the configured UTF-8.
+        var data = EncodingNamed(dataEncoding);
+        var bytes = data.GetPreamble().Concat(data.GetBytes("ABC00001\nDEF00002\n")).ToArray();
+
+        Assert.Equal(new[] { first, second }, await OffsetsAsync(bytes, new FixedWidthExtractorStreamOptions<Rec> { TrackByteOffset = true, Encoding = Encoding.UTF8 }));
+    }
+
+
+    [Theory]
+    [MemberData(nameof(ForeignByteOrderMarks))]
+    public async Task Resuming_after_a_byte_order_mark_for_another_encoding_decodes_in_that_encoding(string dataEncoding, long first, long second)
+    {
+        var data = EncodingNamed(dataEncoding);
+        var bytes = data.GetPreamble().Concat(data.GetBytes("ABC00001\nDEF00002\n")).ToArray();
+        using var extractor = new FixedWidthExtractor<Rec>
+        (
+            new MemoryStream(bytes),
+            new FixedWidthExtractorStreamOptions<Rec> { TrackByteOffset = true, StartByteOffset = first, Encoding = Encoding.UTF8 }
+        );
+
+        var record = Assert.Single(await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+
+        Assert.Equal("DEF", record.Code);
+        Assert.Equal(2, record.Value);
+        Assert.Equal(second, extractor.CurrentByteOffset);
+    }
+
+
+    [Fact]
+    public async Task A_UTF8_byte_order_mark_is_counted_in_UTF8_when_another_encoding_is_configured()
+    {
+        // 'É' is 2 bytes in UTF-8 but 1 byte in the configured Latin-1: 3-byte mark + 9 bytes + '\n'.
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("ÉBC00001\n")).ToArray();
+
+        Assert.Equal(new long[] { 13 }, await OffsetsAsync(bytes, new FixedWidthExtractorStreamOptions<Rec> { TrackByteOffset = true, Encoding = Encoding.GetEncoding("ISO-8859-1") }));
+    }
+
+
     [Fact]
     public async Task A_UTF8_byte_order_mark_is_counted_when_the_encoding_has_no_preamble()
     {
