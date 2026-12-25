@@ -500,6 +500,20 @@ public sealed class FixedWidthDataReaderTests
 
 
     [Fact]
+    public async System.Threading.Tasks.Task A_field_with_TrimValue_false_reads_the_same_as_through_the_extractor()
+    {
+        using var reader = new FixedWidthDataReader<Untrimmed>(new StringReader("AB    "));
+        using var extractor = new FixedWidthExtractor<Untrimmed>(new StringReader("AB    "));
+
+        Assert.True(reader.Read());
+        var record = Assert.Single(await AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Equal("AB    ", record.Code);
+        Assert.Equal(record.Code, reader.GetString(0));
+    }
+
+
+    [Fact]
     public void Default_rows_count_toward_MaximumItemCount()
     {
         using var blank = new FixedWidthDataReader<Person>(Src(string.Empty, Line("A", "1", 1, "1")))
@@ -608,6 +622,21 @@ public sealed class FixedWidthDataReaderTests
         Assert.Equal(1, reader.GetOrdinal("CODE"));
         Assert.Equal(0, reader.GetOrdinal("Code"));
         Assert.Equal(0, reader.GetOrdinal("code"));
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task Ordinals_of_names_that_differ_only_in_case_match_the_extracted_properties()
+    {
+        using var reader = new FixedWidthDataReader<CaseTwins>(new StringReader("AABB"));
+        using var extractor = new FixedWidthExtractor<CaseTwins>(new StringReader("AABB"));
+
+        Assert.True(reader.Read());
+        var record = Assert.Single(await AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Equal(record.Code, reader.GetString(reader.GetOrdinal("Code")));
+        Assert.Equal(record.CODE, reader.GetString(reader.GetOrdinal("CODE")));
+        Assert.Equal("BB", record.CODE);
     }
 
 
