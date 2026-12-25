@@ -23,7 +23,7 @@ name: AOT smoke
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
   # Lets release.yaml gate publishing on this same job (`uses: ./.github/workflows/aot-smoke.yaml`)
   # from the tagged commit. No inputs: the three `env:` values below are this repo's own, so the
