@@ -856,6 +856,19 @@ public class FixedWidthConverterTests
 
 
     [Fact]
+    public async System.Threading.Tasks.Task A_delimited_line_of_exactly_the_expected_width_fills_every_field()
+    {
+        using var extractor = new FixedWidthExtractor<Triple>(new System.IO.StringReader("AAAA | BBBB | CCCC\n"), new FixedWidthExtractorOptions<Triple> { FieldDelimiter = " | " });
+
+        var record = Assert.Single(await System.Linq.AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Equal("AAAA", record.A);
+        Assert.Equal("BBBB", record.B);
+        Assert.Equal("CCCC", record.C);
+    }
+
+
+    [Fact]
     public async System.Threading.Tasks.Task A_short_undelimited_line_gives_no_width_breakdown()
     {
         using var extractor = new FixedWidthExtractor<Triple>(new System.IO.StringReader("AAAA\n"));
