@@ -774,6 +774,50 @@ public class FixedWidthLoaderTests
 
 
 
+    [Fact]
+    public async Task Each_failing_record_is_numbered_by_its_position_in_the_input()
+    {
+        var numbers = new List<long>();
+        var writer = new StringWriter { NewLine = "\n" };
+        var loader = new FixedWidthLoader<TwoFieldRecord>(writer, new FixedWidthLoaderOptions
+        {
+            ErrorPolicy = context =>
+            {
+                numbers.Add(context.ItemNumber);
+                return ItemErrorAction.Skip;
+            },
+        });
+
+        await loader.LoadAsync
+        (
+            new[]
+            {
+                new TwoFieldRecord { Name = "OK", Num = 1 },
+                new TwoFieldRecord { Name = "AB", Num = 1234567 },
+                new TwoFieldRecord { Name = "CD", Num = 7654321 },
+            }.ToAsyncEnumerable()
+        );
+
+        Assert.Equal(new long[] { 2, 3 }, numbers);
+    }
+
+
+
+    [Fact]
+    public async Task A_null_record_after_skipped_records_is_reported_at_its_input_position()
+    {
+        var loader = CreateLoader(out _, new FixedWidthLoaderOptions { SkipItemCount = 1 });
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            async () => await loader.LoadAsync(new[] { new PersonRecord { FirstName = "John", LastName = "Smith", Age = 42 }, null! }.ToAsyncEnumerable())
+        );
+
+        Assert.Contains("at item 2.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+
     // ------------------------------------------------------------------
     // TruncateHeader converter
     // ------------------------------------------------------------------
