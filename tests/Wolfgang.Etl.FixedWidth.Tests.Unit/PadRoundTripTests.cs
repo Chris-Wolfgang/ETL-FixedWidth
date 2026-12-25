@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using Wolfgang.Etl.FixedWidth.Attributes;
@@ -93,5 +94,26 @@ public class PadRoundTripTests
 
         Assert.Equal(string.Empty, read.Code);
         Assert.Equal(string.Empty, read.Tag);
+    }
+
+
+
+    [Theory]
+    [InlineData(FieldAlignment.Right)]
+    [InlineData(FieldAlignment.Left)]
+    public void A_field_made_only_of_a_digit_pad_keeps_one_digit(FieldAlignment alignment)
+    {
+        var attribute = new FixedWidthFieldAttribute(0, 5) { Alignment = alignment, Pad = '0' };
+
+        Assert.Equal("0", "00000".AsMemory().TrimField(attribute).ToString());
+    }
+
+
+    [Fact]
+    public void A_field_made_only_of_a_non_digit_pad_reads_as_empty()
+    {
+        var attribute = new FixedWidthFieldAttribute(0, 5) { Alignment = FieldAlignment.Right, Pad = '*' };
+
+        Assert.Equal(string.Empty, "*****".AsMemory().TrimField(attribute).ToString());
     }
 }
