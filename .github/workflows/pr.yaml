@@ -439,10 +439,11 @@ jobs:
           echo "✅ No error-severity InspectCode findings."
 
   # ============================================================================
-  # INSPECTCODE UPLOAD: the only job with security-events: write. It never checks
-  # out PR code — the checkout below is the base branch, which upload-sarif needs
-  # only to resolve the workspace — and it uploads the SARIF the job above produced. Runs after a gate failure too (the
-  # warnings are the point) but not when the analysis never ran.
+  # INSPECTCODE UPLOAD: the only job with security-events: write. It has no
+  # checkout at all, on purpose: it runs no PR code, and upload-sarif reports the HEAD of any git
+  # checkout it finds as the analysed commit. With the base branch checked out, the alerts were
+  # filed on the base commit. Without one it uses GITHUB_SHA, the commit InspectCode ran on.
+  # Runs after a gate failure too (the warnings are the point) but not when the analysis never ran.
   # ============================================================================
   inspectcode-upload:
     name: "ReSharper InspectCode (upload SARIF)"
@@ -461,12 +462,6 @@ jobs:
       actions: read            # upload-sarif reads the workflow run to associate the analysis
 
     steps:
-      - name: Checkout base branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          persist-credentials: false
-
       - name: Download the SARIF
         id: sarif
         # A build that died before `jb inspectcode` produced nothing to upload; the
