@@ -785,6 +785,34 @@ public class FixedWidthConverterTests
         );
 
 
+    private static FieldContext ContextFor(Type type, int fieldLength = 10)
+        => new FieldContext("Value", type, fieldLength, ' ', FieldAlignment.Left, format: null, "Value");
+
+
+    [Fact]
+    public void DefaultParser_reads_an_empty_field_into_a_reference_type_as_null()
+    {
+        Assert.Null(FixedWidthConverter.DefaultParser(ReadOnlyMemory<char>.Empty, ContextFor(typeof(Version))));
+    }
+
+
+    [Fact]
+    public void DefaultParser_rejects_a_thousands_separator_in_an_integer_field_by_default()
+    {
+        Assert.ThrowsAny<FormatException>(() => FixedWidthConverter.DefaultParser("1,234".AsMemory(), ContextFor(typeof(int))));
+        Assert.Equal(1234.5m, FixedWidthConverter.DefaultParser("1,234.5".AsMemory(), ContextFor(typeof(decimal))));
+    }
+
+
+    [Fact]
+    public void Strict_and_StrictHeader_throw_when_the_text_is_wider_than_the_field()
+    {
+        Assert.Throws<FieldOverflowException>(() => FixedWidthConverter.Strict("ABCDEF", ContextFor(typeof(string), 5)));
+        Assert.Throws<FieldOverflowException>(() => FixedWidthConverter.StrictHeader("ABCDEF", ContextFor(typeof(string), 5)));
+        Assert.Equal("ABCDE", FixedWidthConverter.Strict("ABCDE", ContextFor(typeof(string), 5)));
+    }
+
+
     // ------------------------------------------------------------------
     // ConvertToString — format required for date/time types
     // ------------------------------------------------------------------

@@ -11,18 +11,6 @@ namespace Wolfgang.Etl.FixedWidth.Parsing;
 internal static class FixedWidthMemoryExtensions
 {
     /// <summary>
-    /// Returns a <see cref="ReadOnlyMemory{T}"/> with leading and trailing
-    /// whitespace removed, without allocating a new string. The returned
-    /// memory is a slice of the original.
-    /// </summary>
-    internal static ReadOnlyMemory<char> TrimMemory(this ReadOnlyMemory<char> memory)
-    {
-        return TrimWhiteSpace(memory);
-    }
-
-
-
-    /// <summary>
     /// The read-side counterpart of <see cref="FixedWidthFieldAttribute.Pad"/>: trims
     /// whitespace, then removes a non-whitespace pad character from the side the writer
     /// padded (the left of a right-aligned field, the right of a left-aligned one). A

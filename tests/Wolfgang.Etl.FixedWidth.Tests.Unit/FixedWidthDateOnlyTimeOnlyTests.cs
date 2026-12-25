@@ -17,6 +17,32 @@ namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 /// </summary>
 public sealed class FixedWidthDateOnlyTimeOnlyTests
 {
+    private sealed class DottedDateRecord
+    {
+        [FixedWidthField(0, 10, Format = "dd.MM.yyyy")]
+        public DateOnly Day { get; set; }
+
+
+
+        [FixedWidthField(1, 8, Format = "HH:mm:ss")]
+        public TimeOnly Time { get; set; }
+    }
+
+
+
+    [Fact]
+    public async Task DateOnly_and_TimeOnly_are_read_with_their_Format_when_it_is_not_the_default()
+    {
+        using var extractor = new FixedWidthExtractor<DottedDateRecord>(new StringReader("02.01.202713:05:09\n"));
+
+        var read = Assert.Single(await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+
+        Assert.Equal(new DateOnly(2027, 1, 2), read.Day);
+        Assert.Equal(new TimeOnly(13, 5, 9), read.Time);
+    }
+
+
+
     private sealed class DateRecord
     {
         [FixedWidthField(0, 8, Format = "yyyyMMdd")]
