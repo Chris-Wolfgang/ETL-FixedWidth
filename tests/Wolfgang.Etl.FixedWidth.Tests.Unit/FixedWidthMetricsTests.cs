@@ -141,6 +141,77 @@ public sealed class FixedWidthMetricsTests
     }
 
 
+    [Fact]
+    public async Task Duration_is_recorded_in_milliseconds()
+    {
+        using var capture = new MetricCapture();
+
+        var tags = FixedWidthMetrics.CreateTags(FixedWidthMetrics.ExtractOperation, typeof(MetricsSample));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        using (FixedWidthMetrics.MeasureDuration(tags))
+        {
+            await Task.Delay(50);
+        }
+
+        var elapsed = started.Elapsed.TotalMilliseconds;
+        var recorded = Assert.Single(capture.Measurements("wolfgang.etl.fixedwidth.operation.duration")).Value;
+
+        Assert.InRange(recorded, 40, elapsed + 1);
+    }
+
+
+
+    [Fact]
+    public void Instruments_publish_their_units_and_descriptions()
+    {
+        var published = new Dictionary<string, (string? Unit, string? Description)>(StringComparer.Ordinal);
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, _) =>
+            {
+                if (string.Equals(instrument.Meter.Name, MeterName, StringComparison.Ordinal))
+                {
+                    lock (published)
+                    {
+                        published[instrument.Name] = (instrument.Unit, instrument.Description);
+                    }
+                }
+            },
+        };
+        listener.Start();
+
+        Assert.Equal(("{item}", "Total items skipped via the skip budget."), published["wolfgang.etl.fixedwidth.items.skipped"]);
+        Assert.Equal(("{line}", "Total physical lines read, including blank and skipped lines."), published["wolfgang.etl.fixedwidth.lines.read"]);
+        Assert.Equal(("ms", "Duration of an extract or load operation."), published["wolfgang.etl.fixedwidth.operation.duration"]);
+    }
+
+
+
+    [Theory]
+    [InlineData("wolfgang.etl.fixedwidth.items.extracted")]
+    [InlineData("wolfgang.etl.fixedwidth.items.loaded")]
+    [InlineData("wolfgang.etl.fixedwidth.items.skipped")]
+    [InlineData("wolfgang.etl.fixedwidth.lines.read")]
+    [InlineData("wolfgang.etl.fixedwidth.operation.duration")]
+    public void Metrics_count_as_enabled_when_any_one_instrument_is_listened_to(string instrumentName)
+    {
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (string.Equals(instrument.Meter.Name, MeterName, StringComparison.Ordinal)
+                    && string.Equals(instrument.Name, instrumentName, StringComparison.Ordinal))
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.Start();
+
+        Assert.True(FixedWidthMetrics.AnyEnabled);
+    }
+
+
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------

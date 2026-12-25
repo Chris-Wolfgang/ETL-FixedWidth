@@ -187,3 +187,42 @@ public class FixedWidthSkipAttributeTests
         );
     }
 }
+
+
+
+public class AttributeGuardMessageTests
+{
+    [Fact]
+    public void FixedWidthFieldAttribute_guards_say_what_is_wrong()
+    {
+        var index = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthFieldAttribute(-1, 10));
+        var length = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthFieldAttribute(0, 0));
+
+        Assert.StartsWith("Index must be zero or greater.", index.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Length must be greater than zero. Got 0.", length.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void FixedWidthSkipAttribute_guards_say_what_is_wrong()
+    {
+        var index = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthSkipAttribute(-1, 5));
+        var length = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthSkipAttribute(0, -3));
+
+        Assert.StartsWith("Index must be zero or greater.", index.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Length must be greater than zero. Got -3.", length.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void FixedWidthBinaryFieldAttribute_guards_say_what_is_wrong()
+    {
+        var index = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryFieldAttribute(-1, 4, BinaryFieldType.Binary));
+        var length = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryFieldAttribute(0, 0, BinaryFieldType.Binary));
+
+        Assert.StartsWith("Index cannot be negative.", index.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Byte length must be greater than zero.", length.Message, StringComparison.Ordinal);
+    }
+}

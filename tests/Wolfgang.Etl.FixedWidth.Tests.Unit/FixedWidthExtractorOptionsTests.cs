@@ -142,6 +142,31 @@ public class FixedWidthExtractorOptionsTests
 
 
     [Fact]
+    public void Negative_counts_and_offsets_are_rejected_with_a_message_that_names_the_member()
+    {
+        var header = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthExtractorOptions<PersonRecord> { HeaderLineCount = -1 });
+        var offset = Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthExtractorOptions<PersonRecord> { StartByteOffset = -1 });
+
+        Assert.StartsWith("HeaderLineCount cannot be negative.", header.Message, StringComparison.Ordinal);
+        Assert.StartsWith("StartByteOffset cannot be negative.", offset.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void The_builder_stream_options_constructor_keeps_the_encoding_it_is_given()
+    {
+        var latin1 = Encoding.GetEncoding("ISO-8859-1");
+
+        var options = new FixedWidthExtractorStreamOptions<PersonRecord>(new FixedWidthExtractorOptions<PersonRecord> { HeaderLineCount = 2 }, latin1);
+
+        Assert.Same(latin1, options.Encoding);
+        Assert.Equal(2, options.HeaderLineCount);
+    }
+
+
+
+    [Fact]
     public void LineFilter_when_null_throws_ArgumentNullException()
     {
         var ex = Assert.Throws<ArgumentNullException>(() => new FixedWidthExtractorOptions<PersonRecord> { LineFilter = null! });
