@@ -38,7 +38,8 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
         }
         catch (IOException)
         {
-            // Best-effort cleanup; a leaked handle would surface as its own test failure.
+            // Best-effort cleanup only. A leaked handle is caught by the exclusive-open checks in the
+            // file-handle release tests (AssertReleased), not here: this catch would swallow it.
         }
     }
 
@@ -121,7 +122,7 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     public async Task Extractor_from_existing_instance_runs_and_is_not_disposed_by_the_pipeline()
     {
         using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
-        var extractor = new FixedWidthExtractor<PersonRecord>(reader);
+        using var extractor = new FixedWidthExtractor<PersonRecord>(reader);
         using var targetWriter = new StringWriter();
 
         await EtlPipeline
@@ -132,8 +133,11 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
         Assert.Equal("Alice     Smith     030", Normalize(targetWriter.ToString()).TrimEnd('\n'));
 
-        // The caller still owns the reader — it must remain usable.
-        Assert.True(reader.BaseStream.CanRead);
+        // The caller still owns the extractor: running it again must not throw ObjectDisposedException.
+        // (The reader is already at its end, so the second run yields nothing.)
+        var secondRun = await ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None));
+
+        Assert.Empty(secondRun);
     }
 
 
@@ -262,21 +266,55 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     {
         var source = WriteTempFile("dry.txt", Content(("Alice", "Smith", 30)));
         var target = Path.Combine(_tempDir, "dry-out.txt");
+        var valueCalls = 0;
+        var headerCalls = 0;
 
         await EtlPipeline
             .Create()
             .FixedWidthExtractor<PersonRecord>(source)
             .FixedWidthLoader<PersonRecord>(target)
-            .ValueConverter(FixedWidthConverter.Strict)
-            .HeaderConverter(FixedWidthConverter.StrictHeader)
+            .WriteHeader(true)
+            .ValueConverter((value, context) =>
+            {
+                valueCalls++;
+                return FixedWidthConverter.Strict(value, context);
+            })
+            .HeaderConverter((header, context) =>
+            {
+                headerCalls++;
+                return FixedWidthConverter.StrictHeader(header, context);
+            })
             .FieldSeparator(null)
             .FieldDelimiter(null)
             .IsDryRun(true)
             .RunAsync();
 
-        // A dry run validates but writes nothing — the file is created empty.
-        Assert.Equal(string.Empty, File.ReadAllText(target));
+        // A dry run validates but writes nothing: the target is never opened, so it is not created.
+        Assert.False(File.Exists(target));
+
+        // The configured converters, not the defaults, did the validation.
+        Assert.Equal(3, valueCalls);
+        Assert.Equal(3, headerCalls);
     }
+
+
+    [Fact]
+    public async Task A_dry_run_leaves_an_existing_target_file_untouched()
+    {
+        var source = WriteTempFile("dry-keep.txt", Content(("Alice", "Smith", 30)));
+        var target = WriteTempFile("dry-keep-out.txt", "YESTERDAY\n");
+        var before = File.ReadAllBytes(target);
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .FixedWidthLoader<PersonRecord>(target)
+            .IsDryRun(true)
+            .RunAsync();
+
+        Assert.Equal(before, File.ReadAllBytes(target));
+    }
+
 
 
     [Fact]
@@ -335,17 +373,13 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
             .FixedWidthLoader<PersonRecord>(target)
             .RunAsync();
 
-        // A locked file would throw IOException here.
-        File.Delete(source);
-        File.Delete(target);
-
-        Assert.False(File.Exists(source));
-        Assert.False(File.Exists(target));
+        AssertReleased(source);
+        AssertReleased(target);
     }
 
 
     [Fact]
-    public async Task Path_based_source_releases_its_file_handle_after_a_faulted_run()
+    public async Task Path_based_source_and_sink_release_their_file_handles_after_a_faulted_run()
     {
         var source = WriteTempFile("fault.txt", Content(("Alice", "Smith", 30)));
         var target = Path.Combine(_tempDir, "fault-out.txt");
@@ -359,9 +393,9 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => run);
 
-        // The reader must have been disposed even though the pipeline threw.
-        File.Delete(source);
-        Assert.False(File.Exists(source));
+        // Both the reader and the eagerly opened writer must be released even though the pipeline threw.
+        AssertReleased(source);
+        AssertReleased(target);
     }
 
 
@@ -465,6 +499,363 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
     // Helpers
     // ------------------------------------------------------------------
 
+    [Fact]
+    public async Task Schema_setters_apply_a_code_defined_layout_on_both_ends()
+    {
+        var source = WriteTempFile("schema.txt", Content(("Alice", "Smith", 30)));
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .Schema(FirstNameOnly())
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .Schema(FirstNameOnly())
+            .RunAsync();
+
+        Assert.Equal("Alice     ", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+    }
+
+
+    [Fact]
+    public async Task OnError_setter_reports_each_skipped_line()
+    {
+        var source = WriteTempFile("onerror.txt", Content(("Alice", "Smith", 30)) + "short\n");
+        var errors = new List<FixedWidthError>();
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .MalformedLineHandling(MalformedLineHandling.Skip)
+            .OnError(errors.Add)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        var error = Assert.Single(errors);
+        Assert.Equal("short", error.RawContent);
+    }
+
+
+    [Fact]
+    public async Task StartByteOffset_on_a_path_source_resumes_from_the_checkpoint()
+    {
+        // Each line is 24 bytes (23 characters and a newline), so offset 24 is the start of Bob's line.
+        var source = WriteTempFile("resume.txt", Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)));
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(source)
+            .TrackByteOffset(true)
+            .StartByteOffset(24)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        Assert.Equal("Bob       Jones     025", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+        AssertReleased(source);
+    }
+
+
+    [Fact]
+    public async Task TrackByteOffset_on_a_reader_source_fails_when_the_pipeline_runs()
+    {
+        using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
+        using var targetWriter = new StringWriter();
+
+        var run = EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(reader)
+            .TrackByteOffset(true)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .RunAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+    }
+
+
+    [Fact]
+    public void StartByteOffset_rejects_a_negative_offset()
+    {
+        using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
+        var builder = EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(reader);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.StartByteOffset(-1));
+    }
+
+
+    [Fact]
+    public async Task Schema_OnError_and_byte_offset_setters_apply_to_an_existing_extractor()
+    {
+        using var stream = StreamOver(Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)) + "short\n");
+        using var extractor = new FixedWidthExtractor<PersonRecord>(stream, new FixedWidthExtractorStreamOptions<PersonRecord> { MalformedLineHandling = MalformedLineHandling.Skip });
+        var errors = new List<FixedWidthError>();
+        using var targetWriter = new StringWriter();
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(extractor)
+            .Schema(FirstNameOnly())
+            .OnError(errors.Add)
+            .TrackByteOffset(true)
+            .StartByteOffset(24)
+            .FixedWidthLoader<PersonRecord>(targetWriter)
+            .Schema(FirstNameOnly())
+            .RunAsync();
+
+        // Resumed past Alice; "short" is too short for the 10-character field, so it is skipped
+        // and reported through the OnError callback set on the builder.
+        Assert.Equal("Bob       ", Normalize(targetWriter.ToString()).TrimEnd('\n'));
+        Assert.Equal("short", Assert.Single(errors).RawContent);
+        Assert.Equal(48 + 6, extractor.CurrentByteOffset);
+    }
+
+
+    [Fact]
+    public async Task HasHeader_false_reads_the_first_line_as_a_record()
+    {
+        var source = WriteTempFile("no-header.txt", Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)));
+
+        var records = await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(source)
+                .HasHeader(false)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal(new[] { "Alice", "Bob" }, records.Select(r => r.FirstName));
+    }
+
+
+    [Fact]
+    public void Builder_guards_name_the_argument_they_reject()
+    {
+        var source = WriteTempFile("names.txt", Content(("Alice", "Smith", 30)));
+        var extractor = EtlPipeline.Create().FixedWidthExtractor<PersonRecord>(source);
+        var loader = EtlPipeline.Create().FixedWidthExtractor<PersonRecord>(source).FixedWidthLoader<PersonRecord>(new StringWriter());
+
+        Assert.Equal("filter", Assert.Throws<ArgumentNullException>(() => extractor.LineFilter(null!)).ParamName);
+        Assert.Equal("parser", Assert.Throws<ArgumentNullException>(() => extractor.ValueParser(null!)).ParamName);
+        Assert.Equal("converter", Assert.Throws<ArgumentNullException>(() => loader.ValueConverter(null!)).ParamName);
+        Assert.Equal("converter", Assert.Throws<ArgumentNullException>(() => loader.HeaderConverter(null!)).ParamName);
+
+        var negative = Assert.Throws<ArgumentOutOfRangeException>(() => extractor.StartByteOffset(-1));
+        Assert.Equal("offset", negative.ParamName);
+        Assert.StartsWith("StartByteOffset cannot be negative.", negative.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void StartByteOffset_accepts_zero()
+    {
+        var source = WriteTempFile("zero.txt", Content(("Alice", "Smith", 30)));
+
+        var builder = EtlPipeline.Create().FixedWidthExtractor<PersonRecord>(source);
+
+        Assert.Same(builder, builder.StartByteOffset(0));
+    }
+
+
+    [Fact]
+    public void Configuring_a_materialized_extractor_says_why_it_cannot()
+    {
+        var source = WriteTempFile("late-message.txt", Content(("Alice", "Smith", 30)));
+        var builder = EtlPipeline.Create().FixedWidthExtractor<PersonRecord>(source);
+        _ = builder.Through(FilterAdults);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => builder.HeaderLineCount(1));
+
+        Assert.Equal
+        (
+            "The extractor has already been materialized by a pipeline operator; configuration setters can no longer be applied.",
+            ex.Message
+        );
+    }
+
+
+    [Fact]
+    public async Task Setting_the_same_member_twice_on_an_existing_extractor_applies_the_last_value()
+    {
+        using var reader = ReaderOver("HEADER LINE\n" + Content(("Alice", "Smith", 30)));
+        using var extractor = new FixedWidthExtractor<PersonRecord>(reader);
+
+        await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(extractor)
+                .HeaderLineCount(2)
+                .HeaderLineCount(1)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal(1, extractor.HeaderLineCount);
+    }
+
+
+    [Fact]
+    public async Task Every_member_set_through_the_builder_is_applied_to_an_existing_extractor()
+    {
+        Func<string, LineAction> filter = _ => LineAction.Process;
+        Func<PersonRecord, ValidationResult> validator = _ => ValidationResult.Accept();
+        FixedWidthValueParser parser = (text, context) => FixedWidthConverter.DefaultParser(text, context);
+        var schema = FirstNameOnly();
+        using var stream = new MemoryStream();
+        using var extractor = new FixedWidthExtractor<PersonRecord>(stream, new FixedWidthExtractorStreamOptions<PersonRecord>());
+
+        await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(extractor)
+                .MalformedLineHandling(MalformedLineHandling.Skip)
+                .BlankLineHandling(BlankLineHandling.Skip)
+                .LineFilter(filter)
+                .RecordValidator(validator)
+                .ValueParser(parser)
+                .FieldSeparator('-')
+                .FieldDelimiter("|")
+                .Schema(schema)
+                .TrackByteOffset(true)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal(MalformedLineHandling.Skip, extractor.MalformedLineHandling);
+        Assert.Equal(BlankLineHandling.Skip, extractor.BlankLineHandling);
+        Assert.Same(filter, extractor.LineFilter);
+        Assert.Same(validator, extractor.RecordValidator);
+        Assert.Same(parser, extractor.ValueParser);
+        Assert.Equal('-', extractor.FieldSeparator);
+        Assert.Equal("|", extractor.FieldDelimiter);
+        Assert.Same(schema, extractor.Schema);
+        Assert.True(extractor.TrackByteOffset);
+    }
+
+
+    [Fact]
+    public async Task Members_not_set_through_the_builder_keep_the_existing_extractors_values()
+    {
+        Func<string, LineAction> filter = _ => LineAction.Process;
+        Func<PersonRecord, ValidationResult> validator = _ => ValidationResult.Accept();
+        FixedWidthValueParser parser = (text, context) => FixedWidthConverter.DefaultParser(text, context);
+        var schema = FirstNameOnly();
+        using var stream = new MemoryStream();
+        using var extractor = new FixedWidthExtractor<PersonRecord>
+        (
+            stream,
+            new FixedWidthExtractorStreamOptions<PersonRecord>
+            {
+                BlankLineHandling = BlankLineHandling.Skip,
+                LineFilter = filter,
+                RecordValidator = validator,
+                ValueParser = parser,
+                FieldSeparator = '-',
+                FieldDelimiter = "|",
+                Schema = schema,
+                TrackByteOffset = true,
+            }
+        );
+
+        await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(extractor)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal(BlankLineHandling.Skip, extractor.BlankLineHandling);
+        Assert.Same(filter, extractor.LineFilter);
+        Assert.Same(validator, extractor.RecordValidator);
+        Assert.Same(parser, extractor.ValueParser);
+        Assert.Equal('-', extractor.FieldSeparator);
+        Assert.Equal("|", extractor.FieldDelimiter);
+        Assert.Same(schema, extractor.Schema);
+        Assert.True(extractor.TrackByteOffset);
+    }
+
+
+    [Fact]
+    public async Task TrackByteOffset_alone_on_a_path_source_runs()
+    {
+        var source = WriteTempFile("track.txt", Content(("Alice", "Smith", 30)));
+
+        var records = await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(source)
+                .TrackByteOffset(true)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal("Alice", Assert.Single(records).FirstName);
+        AssertReleased(source);
+    }
+
+
+    [Fact]
+    public async Task StartByteOffset_alone_on_a_path_source_resumes_from_the_checkpoint()
+    {
+        var source = WriteTempFile("resume-only.txt", Content(("Alice", "Smith", 30), ("Bob", "Jones", 25)));
+
+        var records = await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(source)
+                .StartByteOffset(24)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal("Bob", Assert.Single(records).FirstName);
+    }
+
+
+    [Fact]
+    public async Task A_path_source_with_a_UTF16_byte_order_mark_is_decoded_as_UTF16()
+    {
+        var source = Path.Combine(_tempDir, "utf16-bom.txt");
+        File.WriteAllText(source, Content(("Alice", "Smith", 30)), new UnicodeEncoding(bigEndian: false, byteOrderMark: true));
+
+        var records = await ToListAsync
+        (
+            EtlPipeline
+                .Create()
+                .FixedWidthExtractor<PersonRecord>(source)
+                .AsAsyncEnumerable()
+        );
+
+        Assert.Equal(new PersonRecord { FirstName = "Alice", LastName = "Smith", Age = 30 }, Assert.Single(records));
+    }
+
+
+    [Fact]
+    public async Task A_path_sink_replaces_an_existing_file()
+    {
+        var target = WriteTempFile("existing-out.txt", "OLD CONTENT THAT MUST GO\n");
+        using var reader = ReaderOver(Content(("Alice", "Smith", 30)));
+
+        await EtlPipeline
+            .Create()
+            .FixedWidthExtractor<PersonRecord>(reader)
+            .FixedWidthLoader<PersonRecord>(target)
+            .RunAsync();
+
+        Assert.Equal("Alice     Smith     030", Normalize(File.ReadAllText(target)).TrimEnd('\n'));
+    }
+
+
+    private static FixedWidthSchema FirstNameOnly()
+        => new FixedWidthSchemaBuilder<PersonRecord>()
+            .Field(r => r.FirstName, 0, 10)
+            .Build();
+
+
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
 
@@ -524,6 +915,19 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
 
     private static PersonRecord ThrowBoom(PersonRecord _) => throw new InvalidOperationException("boom");
+
+
+    // An exclusive open (FileShare.None) fails with IOException on every OS while any other handle to
+    // the file is still open, unlike File.Delete, which succeeds on an open file on Linux and macOS.
+    private static void AssertReleased(string path)
+    {
+        var exception = Record.Exception(() =>
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        });
+
+        Assert.Null(exception);
+    }
 
 
     private string WriteTempFile(string name, string content)

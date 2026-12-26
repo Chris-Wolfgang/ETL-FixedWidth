@@ -785,6 +785,128 @@ public class FixedWidthConverterTests
         );
 
 
+    private sealed class TrailingSkip
+    {
+        [FixedWidthField(0, 5)]
+        [FixedWidthSkip(1, 3)]
+        public string Code { get; set; } = string.Empty;
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task A_trailing_skip_column_is_written_in_the_header_the_separator_and_each_row()
+    {
+        using var writer = new System.IO.StringWriter { NewLine = "\n" };
+
+        using (var loader = new FixedWidthLoader<TrailingSkip>(writer, new FixedWidthLoaderOptions { WriteHeader = true, FieldSeparator = '-', FieldDelimiter = "|" }))
+        {
+            await loader.LoadAsync(System.Linq.AsyncEnumerable.ToAsyncEnumerable(new[] { new TrailingSkip { Code = "AB" } }), System.Threading.CancellationToken.None);
+        }
+
+        Assert.Equal("Code |   \n-----|---\nAB   |   \n", writer.ToString());
+    }
+
+
+    private sealed class Signed
+    {
+        [FixedWidthField(0, 5, Alignment = FieldAlignment.Left, Pad = '0')]
+        public int LeftZero { get; set; }
+
+        [FixedWidthField(1, 5, Alignment = FieldAlignment.Right)]
+        public int RightSpace { get; set; }
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task Only_a_right_aligned_zero_pad_goes_after_the_sign()
+    {
+        using var writer = new System.IO.StringWriter { NewLine = "\n" };
+
+        using (var loader = new FixedWidthLoader<Signed>(writer))
+        {
+            await loader.LoadAsync(System.Linq.AsyncEnumerable.ToAsyncEnumerable(new[] { new Signed { LeftZero = -42, RightSpace = -42 } }), System.Threading.CancellationToken.None);
+        }
+
+        Assert.Equal("-4200  -42\n", writer.ToString());
+    }
+
+
+    private sealed record Triple
+    {
+        [FixedWidthField(0, 4)]
+        public string A { get; set; } = string.Empty;
+
+        [FixedWidthField(1, 4)]
+        public string B { get; set; } = string.Empty;
+
+        [FixedWidthField(2, 4)]
+        public string C { get; set; } = string.Empty;
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task A_short_delimited_line_names_the_field_and_delimiter_widths()
+    {
+        using var extractor = new FixedWidthExtractor<Triple>(new System.IO.StringReader("AAAABBBBCCCC\n"), new FixedWidthExtractorOptions<Triple> { FieldDelimiter = " | " });
+
+        var ex = await Assert.ThrowsAsync<LineTooShortException>(async () => await System.Linq.AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Contains("Expected 18 characters (12 field/skip width 6 delimiter width) but found 12.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task A_delimited_line_of_exactly_the_expected_width_fills_every_field()
+    {
+        using var extractor = new FixedWidthExtractor<Triple>(new System.IO.StringReader("AAAA | BBBB | CCCC\n"), new FixedWidthExtractorOptions<Triple> { FieldDelimiter = " | " });
+
+        var record = Assert.Single(await System.Linq.AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Equal("AAAA", record.A);
+        Assert.Equal("BBBB", record.B);
+        Assert.Equal("CCCC", record.C);
+    }
+
+
+    [Fact]
+    public async System.Threading.Tasks.Task A_short_undelimited_line_gives_no_width_breakdown()
+    {
+        using var extractor = new FixedWidthExtractor<Triple>(new System.IO.StringReader("AAAA\n"));
+
+        var ex = await Assert.ThrowsAsync<LineTooShortException>(async () => await System.Linq.AsyncEnumerable.ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None)));
+
+        Assert.Contains("Expected 12 characters but found 4.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    private static FieldContext ContextFor(Type type, int fieldLength = 10)
+        => new FieldContext("Value", type, fieldLength, ' ', FieldAlignment.Left, format: null, "Value");
+
+
+    [Fact]
+    public void DefaultParser_reads_an_empty_field_into_a_reference_type_as_null()
+    {
+        Assert.Null(FixedWidthConverter.DefaultParser(ReadOnlyMemory<char>.Empty, ContextFor(typeof(Version))));
+    }
+
+
+    [Fact]
+    public void DefaultParser_rejects_a_thousands_separator_in_an_integer_field_by_default()
+    {
+        Assert.ThrowsAny<FormatException>(() => FixedWidthConverter.DefaultParser("1,234".AsMemory(), ContextFor(typeof(int))));
+        Assert.Equal(1234.5m, FixedWidthConverter.DefaultParser("1,234.5".AsMemory(), ContextFor(typeof(decimal))));
+    }
+
+
+    [Fact]
+    public void Strict_and_StrictHeader_throw_when_the_text_is_wider_than_the_field()
+    {
+        Assert.Throws<FieldOverflowException>(() => FixedWidthConverter.Strict("ABCDEF", ContextFor(typeof(string), 5)));
+        Assert.Throws<FieldOverflowException>(() => FixedWidthConverter.StrictHeader("ABCDEF", ContextFor(typeof(string), 5)));
+        Assert.Equal("ABCDE", FixedWidthConverter.Strict("ABCDE", ContextFor(typeof(string), 5)));
+    }
+
+
     // ------------------------------------------------------------------
     // ConvertToString — format required for date/time types
     // ------------------------------------------------------------------

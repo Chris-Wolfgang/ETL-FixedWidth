@@ -17,7 +17,7 @@ namespace Wolfgang.Etl.FixedWidth;
 /// every property here is meaningful for the constructor it is passed to. The base-stage
 /// configuration (<c>ReportingInterval</c>, <c>MaximumItemCount</c>, <c>SkipItemCount</c>, <c>ErrorPolicy</c>)
 /// is carried on this record itself and projected onto <see cref="ExtractorOptions"/> for the base stage; the record does
-/// not derive from it until the 2026-12-15 wave (#486), see the projection method below.
+/// not derive from it until #486 lands (not before 2027-01-15), see the projection method below.
 /// </para>
 /// </remarks>
 public sealed record FixedWidthMultiRecordExtractorOptions
@@ -26,7 +26,12 @@ public sealed record FixedWidthMultiRecordExtractorOptions
     /// Gets the <see cref="System.Text.Encoding"/> used to decode the input stream.
     /// Defaults to <see cref="System.Text.Encoding.UTF8"/>.
     /// </summary>
-    public Encoding Encoding { get; init; } = Encoding.UTF8;
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public Encoding Encoding
+    {
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = Encoding.UTF8;
 
 
 
@@ -112,8 +117,8 @@ public sealed record FixedWidthMultiRecordExtractorOptions
     /// <see cref="ExtractorBase{TSource, TProgress}"/>. The record does not <i>derive</i> from
     /// <see cref="ExtractorOptions"/> on purpose: on net462 / net481 / netstandard2.0 a derived record's
     /// synthesized <c>&lt;Clone&gt;$</c> would return the base type, which breaks callers compiled
-    /// against 0.12.0 that use a <c>with</c> expression (ApiCompat CP0002). Deriving is scheduled
-    /// for the 2026-12-15 wave (#373).
+    /// against 0.12.0 that use a <c>with</c> expression (ApiCompat CP0002). Deriving is tracked by
+    /// #486 (not before 2027-01-15).
     /// </summary>
     internal ExtractorOptions ToExtractorOptions() =>
         new()

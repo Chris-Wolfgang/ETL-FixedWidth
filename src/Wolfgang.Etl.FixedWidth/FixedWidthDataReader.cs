@@ -204,12 +204,26 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
 
 
     /// <summary>The number of data rows to skip before the first row is served. Default 0.</summary>
-    public long SkipItemCount { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long SkipItemCount
+    {
+        get;
+        init => field = value >= 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "SkipItemCount cannot be negative.");
+    }
 
 
 
     /// <summary>The maximum number of data rows to serve. Default <see cref="long.MaxValue"/>.</summary>
-    public long MaximumItemCount { get; init; } = long.MaxValue;
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than one.</exception>
+    public long MaximumItemCount
+    {
+        get;
+        init => field = value >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "MaximumItemCount must be at least 1.");
+    } = long.MaxValue;
 
 
 
@@ -322,7 +336,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             {
                 FillRow(line);
             }
-            catch (Exception ex) when (ex is LineTooShortException or MalformedLineException or FieldConversionException)
+            catch (MalformedLineException)
             {
                 // FillRow may have overwritten some columns before it threw: the buffer now mixes
                 // two rows, so there is no valid current row until a later Read succeeds.
@@ -737,7 +751,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             var descriptor = _fieldMap.Descriptors[i];
             var start = descriptor.Start + (delimiterWidth * descriptor.AbsoluteColumnIndex);
             var raw = line.AsMemory().Slice(start, descriptor.Attribute.Length);
-            var value = descriptor.Attribute.TrimValue ? raw.TrimMemory() : raw;
+            var value = descriptor.Attribute.TrimValue ? raw.TrimField(descriptor.Attribute) : raw;
 
             try
             {

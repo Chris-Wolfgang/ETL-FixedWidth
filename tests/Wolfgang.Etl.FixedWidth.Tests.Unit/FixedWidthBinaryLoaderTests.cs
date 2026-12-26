@@ -563,6 +563,9 @@ public sealed class FixedWidthBinaryLoaderTests
         await loader.LoadAsync(ToAsync(accounts), sink, CancellationToken.None);
 
         Assert.Equal(17, ms.Length);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(1, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 
@@ -675,6 +678,129 @@ public sealed class FixedWidthBinaryLoaderTests
 
         Assert.Contains("item 2", ex.Message, StringComparison.Ordinal);
         Assert.Contains(logger.Entries, e => e.Level == LogLevel.Error);
+    }
+
+
+
+    [Fact]
+    public void A_stream_that_cannot_be_written_is_rejected_with_its_reason()
+    {
+        using var readOnly = new MemoryStream(Array.Empty<byte>(), writable: false);
+
+        var ex = Assert.Throws<ArgumentException>(() => new FixedWidthBinaryLoader<Account>(readOnly, options: null));
+
+        Assert.Equal("stream", ex.ParamName);
+        Assert.StartsWith("Stream must be writable.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public async Task A_null_record_message_says_where_it_was_and_why_it_is_rejected()
+    {
+        var accounts = new[] { new Account { AccountId = "ACCT0001" }, null! };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<Account>(ms, options: null);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            async () => await loader.LoadAsync(ToAsync(accounts), CancellationToken.None)
+        );
+
+        Assert.Equal
+        (
+            "A null record was encountered at item 2. The loader writes what it is given \u2014 null records are not permitted.",
+            ex.Message
+        );
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_flushes_the_stream_when_it_finishes()
+    {
+        using var ms = new MemoryStream();
+        using var buffered = new BufferedStream(ms, 4096);
+        using var loader = new FixedWidthBinaryLoader<Account>(buffered, options: null);
+
+        await loader.LoadAsync(ToAsync(ThreeAccounts()), CancellationToken.None);
+
+        Assert.Equal(3 * 17, ms.Length);
+    }
+
+
+
+    [Fact]
+    public async Task MaximumItemCount_stops_pulling_from_the_source_once_the_cap_is_reached()
+    {
+        var pulled = 0;
+
+        async IAsyncEnumerable<Account> Counting()
+        {
+            await Task.CompletedTask;
+            foreach (var account in ThreeAccounts())
+            {
+                pulled++;
+                yield return account;
+            }
+        }
+
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<Account>(ms, new FixedWidthBinaryLoaderOptions { MaximumItemCount = 1 });
+
+        await loader.LoadAsync(Counting(), CancellationToken.None);
+
+        Assert.Equal(1, pulled);
+        Assert.Equal(17, ms.Length);
+    }
+
+
+
+    [Fact]
+    public async Task A_record_skipped_by_the_error_policy_still_advances_the_record_number()
+    {
+        var accounts = new[]
+        {
+            new Account { AccountId = "ACCT0001", TransactionCount = 1, Balance = 1m },
+            new Account { AccountId = "TOO-LONG-ID", TransactionCount = 2, Balance = 2m },
+            new Account { AccountId = "ACCT0003", TransactionCount = 3, Balance = 3m },
+        };
+        using var ms = new MemoryStream();
+        var timer = new ManualProgressTimerCore();
+        var sink = new CollectingProgress();
+        using var loader = new FixedWidthBinaryLoader<Account>
+        (
+            ms,
+            new FixedWidthBinaryLoaderOptions { ErrorPolicy = _ => Wolfgang.Etl.Abstractions.ItemErrorAction.Skip }
+        );
+        loader.WithManualProgressTimer(timer);
+
+        await loader.LoadAsync(Fired(accounts, timer), sink, CancellationToken.None);
+
+        Assert.Equal(2, (int)sink.Reports.Max(r => r.CurrentItemCount));
+        Assert.Equal(3, (int)sink.Reports.Max(r => r.CurrentLineNumber));
+    }
+
+
+
+    [Fact]
+    public void Options_accept_the_smallest_valid_values()
+    {
+        var options = new FixedWidthBinaryLoaderOptions { ReportingInterval = 1, MaximumItemCount = 1, SkipItemCount = 0 };
+
+        Assert.Equal(1, options.ReportingInterval);
+        Assert.Equal(1, options.MaximumItemCount);
+        Assert.Equal(0, options.SkipItemCount);
+    }
+
+
+
+    [Fact]
+    public void Options_reject_out_of_range_values_with_a_message_that_names_the_limit()
+    {
+        Assert.StartsWith("ReportingInterval must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryLoaderOptions { ReportingInterval = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("MaximumItemCount must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryLoaderOptions { MaximumItemCount = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("SkipItemCount cannot be negative.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryLoaderOptions { SkipItemCount = -1 }).Message, StringComparison.Ordinal);
     }
 
 

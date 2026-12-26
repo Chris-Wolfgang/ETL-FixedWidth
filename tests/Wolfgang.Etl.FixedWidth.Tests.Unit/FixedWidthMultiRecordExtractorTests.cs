@@ -118,6 +118,20 @@ public sealed class FixedWidthMultiRecordExtractorTests
 
 
     [Fact]
+    public async Task An_unmatched_line_is_kept_out_of_the_message_and_carried_in_Data()
+    {
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader("Z-unknown\n"))
+            .When(l => l[0] == 'D', typeof(DetailRecord));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(async () =>
+            await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+
+        Assert.DoesNotContain("Z-unknown", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("Z-unknown", ex.Data["LineContent"]);
+    }
+
+
+    [Fact]
     public async Task Unmatched_line_skipped_when_configured()
     {
         using var extractor = new FixedWidthMultiRecordExtractor(new StringReader("D00000001John Smith\nZ-unknown\n"))
@@ -443,6 +457,9 @@ public sealed class FixedWidthMultiRecordExtractorTests
         var records = await extractor.ExtractAsync(sink, CancellationToken.None).ToListAsync();
 
         Assert.Equal(4, records.Count);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(4, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 
@@ -529,6 +546,128 @@ public sealed class FixedWidthMultiRecordExtractorTests
         var record = Assert.IsType<EncodedRecord>(Assert.Single(await extractor.ExtractAsync(CancellationToken.None).ToListAsync()));
 
         Assert.Equal("éXY", record.Value);   // UTF-8 (the default) would have produced a replacement char
+    }
+
+
+    [Fact]
+    public async Task A_stream_with_a_UTF16_byte_order_mark_is_decoded_as_UTF16()
+    {
+        var bom = Encoding.Unicode.GetPreamble();
+        var data = bom.Concat(Encoding.Unicode.GetBytes(SampleFile)).ToArray();
+        using var extractor = new FixedWidthMultiRecordExtractor(new MemoryStream(data))
+            .When(l => l[0] == 'H', typeof(HeaderRecord))
+            .When(l => l[0] == 'D', typeof(DetailRecord))
+            .When(l => l[0] == 'T', typeof(TrailerRecord));
+
+        var records = await extractor.ExtractAsync(CancellationToken.None).ToListAsync();
+
+        Assert.Equal(4, records.Count);
+        Assert.Equal("John Smith", Assert.IsType<DetailRecord>(records[1]).Name);
+    }
+
+
+    [Fact]
+    public void When_and_Otherwise_name_recordType_when_it_is_null()
+    {
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(""));
+
+        Assert.Equal("recordType", Assert.Throws<ArgumentNullException>(() => extractor.When(_ => true, null!)).ParamName);
+        Assert.Equal("recordType", Assert.Throws<ArgumentNullException>(() => extractor.Otherwise(null!)).ParamName);
+    }
+
+
+    [Fact]
+    public void Disposing_an_extractor_built_on_a_TextReader_leaves_that_reader_open()
+    {
+        using var reader = new StringReader(SampleFile);
+        var extractor = new FixedWidthMultiRecordExtractor(reader);
+
+        extractor.Dispose();
+
+        Assert.Equal("H20260320", reader.ReadLine());
+    }
+
+
+    [Fact]
+    public async Task A_disposed_extractor_cannot_be_enumerated()
+    {
+        var extractor = NewExtractor(SampleFile);
+
+        extractor.Dispose();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
+            await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+    }
+
+
+    [Fact]
+    public void HasHeader_reflects_and_sets_HeaderLineCount()
+    {
+        using var none = new FixedWidthMultiRecordExtractor(new StringReader(""));
+        using var two = new FixedWidthMultiRecordExtractor(new StringReader("")) { HeaderLineCount = 2 };
+        using var off = new FixedWidthMultiRecordExtractor(new StringReader("")) { HasHeader = false };
+
+        Assert.False(none.HasHeader);
+        Assert.True(two.HasHeader);
+        Assert.Equal(0, off.HeaderLineCount);
+    }
+
+
+    [Fact]
+    public async Task Start_and_completion_logs_carry_the_configuration_and_the_counts()
+    {
+        var logger = new CapturingLogger<FixedWidthMultiRecordExtractor>();
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(SampleFile), logger: logger)
+            .When(l => l[0] == 'H', typeof(HeaderRecord))
+            .When(l => l[0] == 'D', typeof(DetailRecord))
+            .When(l => l[0] == 'T', typeof(TrailerRecord));
+
+        await extractor.ExtractAsync(CancellationToken.None).ToListAsync();
+
+        Assert.Equal
+        (
+            new[]
+            {
+                "Multi-record extraction started. Rules=3, Fallback=(none), HeaderLineCount=0, UnmatchedLineHandling=ThrowException",
+                "Multi-record extraction completed: 4 extracted, 0 skipped, 0 rejected, 4 lines read",
+            },
+            logger.Messages
+        );
+    }
+
+
+    [Fact]
+    public async Task Start_log_names_the_fallback_type_when_one_is_registered()
+    {
+        var logger = new CapturingLogger<FixedWidthMultiRecordExtractor>();
+        using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(SampleFile), logger: logger)
+            .When(l => l[0] == 'H', typeof(HeaderRecord))
+            .When(l => l[0] == 'D', typeof(DetailRecord))
+            .Otherwise(typeof(TrailerRecord));
+
+        await extractor.ExtractAsync(CancellationToken.None).ToListAsync();
+
+        Assert.Contains("Fallback=TrailerRecord,", logger.Messages[0], StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void Options_accept_the_smallest_valid_values()
+    {
+        var options = new FixedWidthMultiRecordExtractorOptions { ReportingInterval = 1, MaximumItemCount = 1, SkipItemCount = 0 };
+
+        Assert.Equal(1, options.ReportingInterval);
+        Assert.Equal(1, options.MaximumItemCount);
+        Assert.Equal(0, options.SkipItemCount);
+    }
+
+
+    [Fact]
+    public void Options_reject_out_of_range_values_with_a_message_that_names_the_limit()
+    {
+        Assert.StartsWith("ReportingInterval must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthMultiRecordExtractorOptions { ReportingInterval = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("MaximumItemCount must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthMultiRecordExtractorOptions { MaximumItemCount = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("SkipItemCount cannot be negative.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthMultiRecordExtractorOptions { SkipItemCount = -1 }).Message, StringComparison.Ordinal);
     }
 
 

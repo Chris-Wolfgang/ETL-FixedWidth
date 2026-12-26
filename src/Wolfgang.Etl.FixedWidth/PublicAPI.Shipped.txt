@@ -371,7 +371,11 @@ Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.HasHeader(bool hasHeader)
 Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.HeaderLineCount(int count) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.LineFilter(System.Func<string!, Wolfgang.Etl.FixedWidth.Enums.LineAction>! filter) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.MalformedLineHandling(Wolfgang.Etl.FixedWidth.Enums.MalformedLineHandling handling) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.OnError(System.Action<Wolfgang.Etl.FixedWidth.FixedWidthError!>? onError) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.RecordValidator(System.Func<T, Wolfgang.Etl.FixedWidth.ValidationResult!>! validator) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema? schema) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.StartByteOffset(long offset) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.TrackByteOffset(bool trackByteOffset) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.ValueParser(Wolfgang.Etl.FixedWidth.FixedWidthValueParser! parser) -> Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.Encoding(System.Text.Encoding! encoding) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
@@ -379,6 +383,7 @@ Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.FieldDelimiter(string? delim
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.FieldSeparator(char? separator) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.HeaderConverter(System.Func<string!, Wolfgang.Etl.FixedWidth.FieldContext!, string!>! converter) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.IsDryRun(bool isDryRun) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
+Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema? schema) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.ValueConverter(System.Func<object!, Wolfgang.Etl.FixedWidth.FieldContext!, string!>! converter) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
 Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.WriteHeader(bool writeHeader) -> Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>!
 Wolfgang.Etl.FixedWidth.ValidationResult

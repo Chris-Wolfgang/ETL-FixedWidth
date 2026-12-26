@@ -1,6 +1,6 @@
 # 0005. Trim / Native AOT annotations on the record-type entry points
 
-- **Status**: proposed (owner review needed: public-surface change, #358)
+- **Status**: accepted (shipped in 0.14.0, #358)
 - **Date**: 2026-10-29
 
 ## Context
@@ -86,12 +86,11 @@ Alternatives considered:
   `[TypeConverter]` must keep that converter type under trimming (for example with
   `[DynamicDependency]` or a `TrimmerRootDescriptor`). Built-in scalar types, enums and
   `Nullable<T>` of them need nothing.
-- **Analyzer visibility is a separate, protected change.** The repository
-  `.editorconfig` line `dotnet_analyzer_diagnostic.severity = suggestion` still hides
-  IL2xxx/IL3xxx. Raising `category-Trimming` / `category-AOT` / `category-SingleFile` to
-  `warning` (so a regression fails the Release build) is the next stacked PR after this
-  design is accepted. Verification for this change was done with that elevation applied
-  locally.
-- **Follow-ups after acceptance:** the `.editorconfig` elevation above; dropping the
+- **Analyzer visibility.** The repository `.editorconfig` lowers every analyzer
+  diagnostic to `suggestion`, which hid IL2xxx/IL3xxx. It now raises `category-Trimming`
+  / `category-AOT` / `category-SingleFile` back to `warning`, so with
+  `TreatWarningsAsErrors` a trim or AOT regression fails the Release build, not only the
+  AOT smoke job (#812).
+- **Follow-up after acceptance:** dropping the
   `TrimmerRootAssembly` items from `tests/AotSmoke` once a Linux Native AOT run confirms
   the annotations keep the `[FixedWidthField]` attribute metadata on their own.

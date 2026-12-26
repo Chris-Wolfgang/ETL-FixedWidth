@@ -4,7 +4,7 @@
     Native-AOT / trim smoke consumer (#153). Deliberately NOT listed in
     "ETL Fixed Width.slnx": a normal Release solution build treats warnings as
     errors, and the trim/AOT analyzers (IL2xxx / IL3050) would fail that build.
-    The AOT job in pr.yaml publishes this project explicitly with
+    .github/workflows/aot-smoke.yaml publishes this project explicitly with
     `-p:PublishAot=true` on Linux and then RUNS the native binary — the run
     (exit 0 + assertions) is the gate, catching a trimmer that removes the
     record property metadata FixedWidth reflects over.
@@ -30,6 +30,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Etl.FixedWidth\Wolfgang.Etl.FixedWidth.csproj" />
+    <!-- The source generator, as the NuGet package applies it to a consumer: its module
+         initializer registers the generated accessors the smoke asserts on (#795). -->
+    <ProjectReference Include="..\..\src\Wolfgang.Etl.FixedWidth.Analyzers\Wolfgang.Etl.FixedWidth.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
   </ItemGroup>
 
   <!--
@@ -39,8 +45,11 @@
     Root the record assembly (keeps its attribute instances) and the library
     (keeps the attribute types) so the smoke verifies AOT *execution* correctly —
     this is the configuration a real AOT consumer of the attribute-based mapper
-    must supply today. Removing the need for it is the source-generated-accessors
-    follow-up on #153 (pilot: ETL-SqlBulkCopy).
+    must supply today. The generated accessors replace the reflection-compiled
+    property delegates, but the mapper still reads the [FixedWidthField] attribute
+    instances by reflection, so the roots stay until that metadata is generated too.
+    Trim and AOT warnings do not fail this publish (TreatWarningsAsErrors=false
+    above); the library's own Release build is the warning gate (ADR 0005).
   -->
   <ItemGroup>
     <TrimmerRootAssembly Include="Wolfgang.Etl.FixedWidth.AotSmoke" />

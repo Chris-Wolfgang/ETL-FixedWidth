@@ -201,6 +201,7 @@ internal static class FieldMap
     private static FieldMapResult BuildResult([DynamicallyAccessedMembers(TrimmedMembers.Record)] Type type, List<ColumnEntry> entries)
     {
         var descriptors = new List<FieldDescriptor>();
+        var columnWidths = new List<int>(entries.Count);
         var position = 0;
         var absoluteColIndex = 0;
 
@@ -211,6 +212,7 @@ internal static class FieldMap
                 descriptors.Add(new FieldDescriptor(entry.Property!, entry.Field!, position, absoluteColIndex));
             }
 
+            columnWidths.Add(entry.Length);
             position += entry.Length;
             absoluteColIndex++;
         }
@@ -220,6 +222,7 @@ internal static class FieldMap
             descriptors.AsReadOnly(),
             expectedLineWidth: position,
             totalColumnCount: absoluteColIndex,
+            columnWidths: columnWidths.AsReadOnly(),
             factory: FieldMapResult.CompileFactory(type)
         );
     }
