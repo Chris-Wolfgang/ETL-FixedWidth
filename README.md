@@ -299,7 +299,7 @@ Writing is symmetric — `FixedWidthBinaryLoader<T>` encodes each field back to 
   ```
 
 - **Endianness.** `COMP` (`BinaryFieldType.Binary`) integers are read and written **big-endian** only, as mainframes store them. Little-endian binary integers are not supported.
-- **Width units.** Text-file field widths (`[FixedWidthField(index, length)]`) count UTF-16 `char`s, not bytes. With a multi-byte encoding (UTF-8 CJK text, for example) a line's byte length differs from its character length; when a layout is defined in bytes, use the binary extractor, whose widths are always bytes. Writing is narrower: the binary loader encodes a `BinaryFieldType.Text` field to exactly its byte length and throws `InvalidOperationException` if the encoding produces more or fewer bytes, so binary text writing requires an encoding with one byte per character (ASCII, EBCDIC, ISO-8859-x), not UTF-8 multi-byte text.
+- **Width units.** Text-file field widths (`[FixedWidthField(index, length)]`) count UTF-16 `char`s, not bytes. With a multi-byte encoding (UTF-8 CJK text, for example) a line's byte length differs from its character length; when a layout is defined in bytes, use the binary extractor, whose widths are always bytes. Writing is narrower: the binary loader encodes a `BinaryFieldType.Text` field to exactly its byte length and throws `FieldOverflowException` if the encoding produces more or fewer bytes, so binary text writing requires an encoding with one byte per character (ASCII, EBCDIC, ISO-8859-x), not UTF-8 multi-byte text. Like other per-record failures, this exception goes through `ErrorPolicy`, so a record can be skipped.
 - **Temporal formats.** `DateTime`, `DateTimeOffset` and `TimeSpan` fields need a `Format` (e.g. `"yyyyMMdd"`, `"HHmmss"`) to be parsed. On the .NET 6+ targets `DateOnly` and `TimeOnly` honour `[FixedWidthField(Format = ...)]` when parsing as well as when writing, so loader output reads back; without a `Format` they are written and read as `yyyyMMdd` and `HHmmss` (in binary `Text` fields too). In binary records a `BinaryFieldType.Text` field takes `[FixedWidthBinaryField(..., Format = "yyyyMMdd")]`; a `DateTime` / `DateTimeOffset` / `TimeSpan` text field without a `Format` is rejected when the field map is built.
 
 ### Transforming between layouts
@@ -432,7 +432,7 @@ What reaches the policy differs by stage:
 | `FixedWidthExtractor`, `FixedWidthMultiRecordExtractor` | Lines that fail to parse, but only while `MalformedLineHandling` is `ThrowException` (the default). `Skip` skips the line without consulting the policy, and `ReturnDefault` yields a substitute record, so the policy never sees it. `OnError` is told about every failure either way. |
 | `FixedWidthLoader`, `FixedWidthTransformer` | Any exception thrown for one record (for example a `FieldOverflowException` from a value wider than its field), except cancellation. |
 | `FixedWidthBinaryExtractor` | `FieldConversionException` (a field that fails to decode). |
-| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field). |
+| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field, or text that does not encode to exactly the field's byte length). |
 
 ### Metrics and observability
 

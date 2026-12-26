@@ -310,7 +310,7 @@ What reaches the policy differs by stage:
 | `FixedWidthExtractor`, `FixedWidthMultiRecordExtractor` | Lines that fail to parse, but only while `MalformedLineHandling` is `ThrowException` (the default). `Skip` skips the line without consulting the policy, and `ReturnDefault` yields a substitute record, so the policy never sees it. `OnError` is told about every failure either way. |
 | `FixedWidthLoader`, `FixedWidthTransformer` | Any exception thrown for one record (for example a `FieldOverflowException` from a value wider than its field), except cancellation. |
 | `FixedWidthBinaryExtractor` | `FieldConversionException` (a field that fails to decode). |
-| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field). |
+| `FixedWidthBinaryLoader` | `FieldConversionException` (a field that fails to encode) and `FieldOverflowException` (a text value longer than its field, or text that does not encode to exactly the field's byte length). |
 
 ### Metrics and observability
 

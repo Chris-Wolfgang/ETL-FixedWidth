@@ -99,7 +99,7 @@ public sealed record FixedWidthBinaryLoaderOptions
     /// Gets the per-item error policy, consulted when a record fails to encode: a
     /// <see cref="Exceptions.FieldConversionException"/> (for example a number too wide for its binary
     /// or packed-decimal field) or a <see cref="Exceptions.FieldOverflowException"/> (a text value longer
-    /// than its field).
+    /// than its field, or text that does not encode to exactly the field's byte length).
     /// <see cref="ItemErrorAction.Abort"/> rethrows the exception and stops the run;
     /// <see cref="ItemErrorAction.Skip"/> writes nothing for that record, counts it in
     /// <c>CurrentErrorItemCount</c> and continues with the next one. Defaults to the abort policy the

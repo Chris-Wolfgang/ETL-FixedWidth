@@ -547,8 +547,54 @@ public sealed class FixedWidthBinaryLoaderTests
         using var ms = new MemoryStream();
         using var loader = new FixedWidthBinaryLoader<Account>(ms, new FixedWidthBinaryLoaderOptions { Encoding = System.Text.Encoding.UTF8 });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<Exceptions.FieldOverflowException>(async () =>
             await loader.LoadAsync(ToAsync(accounts), CancellationToken.None));
+    }
+
+
+    [Fact]
+    public async Task LoadAsync_when_ErrorPolicy_returns_Skip_skips_a_multibyte_text_value_in_a_fixed_byte_field()
+    {
+        var contexts = new List<Wolfgang.Etl.Abstractions.ItemErrorContext>();
+        var accounts = new[]
+        {
+            new Account { AccountId = "A001", TransactionCount = 1, Balance = 0m },
+            new Account { AccountId = "€", TransactionCount = 2, Balance = 0m },
+            new Account { AccountId = "A003", TransactionCount = 3, Balance = 0m },
+        };
+        using var ms = new MemoryStream();
+        using var loader = new FixedWidthBinaryLoader<Account>
+        (
+            ms,
+            new FixedWidthBinaryLoaderOptions
+            {
+                Encoding = System.Text.Encoding.UTF8,
+                ErrorPolicy = context =>
+                {
+                    contexts.Add(context);
+                    return Wolfgang.Etl.Abstractions.ItemErrorAction.Skip;
+                },
+            }
+        );
+
+        await loader.LoadAsync(ToAsync(accounts), CancellationToken.None);
+
+        Assert.Equal(2 * loader.RecordByteLength, ms.Length);
+        var context = Assert.Single(contexts);
+        Assert.Equal(2L, context.ItemNumber);
+        Assert.IsType<Exceptions.FieldOverflowException>(context.Exception);
+        Assert.Equal(1, loader.CurrentErrorItemCount);
+        Assert.Equal(2, loader.CurrentItemCount);
+
+        ms.Position = 0;
+        using var extractor = new FixedWidthBinaryExtractor<Account>(ms, options: null);
+        var ids = new List<string>();
+        await foreach (var record in extractor.ExtractAsync(CancellationToken.None))
+        {
+            ids.Add(record.AccountId);
+        }
+
+        Assert.Equal(new[] { "A001", "A003" }, ids);
     }
 
 
