@@ -20,6 +20,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 
+## [0.16.0] - 2026-12-26
+
+### Breaking changes
+
+- With a `FieldDelimiter`, a skip column is now written between delimiters like any other column (`AB|   |CD`, `   |F`) instead of with its delimiters bunched before the gap (`AB||   CD`, `|   F`). Files the library wrote before still parse; external tools that split on the delimiter now see the right columns. (#889)
+- A right-aligned `Pad = '0'` field now writes a negative number sign-first (`-0042`, not `00-42`), and reading removes a non-space `Pad` character from the padded side (keeping one digit of an all-zero value), so a file the library writes reads back to the same values; a value that really ends in its pad character loses it on the round trip, as trailing spaces already do. (#890)
+
+### Added
+
+- The pipeline builders now expose the remaining options: `IFixedWidthExtractorBuilder<T>` gains `Schema`, `OnError`, `TrackByteOffset` and `StartByteOffset`, and `IFixedWidthLoaderBuilder<T>` gains `Schema`. A path source with byte offsets set is opened as a file stream, because offsets need a byte source. These are new members on public interfaces, so a type outside this package that implements either builder must add them (#595). (#895)
+
+### Fixed
+
+- With `TrackByteOffset`, a stream whose byte order mark names another encoding than the configured one (for example a UTF-16 file read with the default UTF-8) now reports byte offsets in the encoding the mark names, and a `StartByteOffset` resume decodes the rest of the file in that encoding; before, offsets were counted in the configured encoding and a resume read the wrong place. (#911)
+- `FixedWidthDataReader<T>` now rejects a negative `SkipItemCount` and a `MaximumItemCount` below one with `ArgumentOutOfRangeException`, like the other stages. The counts stay `long`. When `FixedWidthMultiRecordExtractor` meets a line that matches no record type, the `InvalidDataException` message no longer includes the line, which may hold personal data; the line is in `Data["LineContent"]` (#595). (#897)
+- A dry run of a pipeline that loads to a file path no longer opens the file, so it leaves an existing output file untouched instead of emptying it. (#874)
+- `FixedWidthBinaryExtractorOptions`, `FixedWidthBinaryLoaderOptions`, `FixedWidthMultiRecordExtractorOptions` and `FixedWidthDataReaderOptions` now throw `ArgumentNullException` when `Encoding` is set to `null`, like the stream options records. Before, the null surfaced later as a `NullReferenceException` inside the run (#595). (#894)
+- A path-sourced pipeline opens its file only when it runs, and a path sink releases its output file when the run fails to start; a dry-run loader over a `Stream` no longer writes a BOM on `Dispose`; `FixedWidthDataReader` has no current row after `Read` throws on a malformed line. (#845)
+- Loaders and the transformer stop pulling upstream items once `MaximumItemCount` is reached; `TrackByteOffset` offsets count a UTF-8 BOM read with a preamble-less encoding and are absolute when the stream does not start at position 0; inherited properties use their generated accessors; `Binary`/`PackedDecimal` fields on non-numeric property types are rejected when the map is built, and an enum conversion failure is routed through `ErrorPolicy`; `ByMatchingProperties` supports struct destinations. (#846)
+- `FixedWidthLoader` and `FixedWidthTransformer` no longer reject a struct record whose fields are all at their defaults as a null record. They check `item is null`, as the binary loader already did (#595). (#893)
+
+### Documentation
+
+- Correct XML documentation that contradicted the code: the loader's `CurrentLineNumber` timing, and qualify the options-record design references as ETL-Abstractions ADR-0009. (#843)
+
+### Internal
+
+- Update `Wolfgang.Etl.Abstractions`, `Wolfgang.Etl.TestKit` and `Wolfgang.Etl.TestKit.Xunit` to 0.29.0. No source or test changes were required. (#771)
+- The Native AOT smoke app now runs with the source generator applied and checks the generated accessors, the binary loader and extractor, the multi-record extractor and `FixedWidthDataReader`. (#891)
+- `PackageValidationBaselineVersion` advances to 0.15.0 now that the release is on the NuGet CDN, so the next release validates its API surface against what actually shipped. (#773)
+- Removed the unused internal `FixedWidthMemoryExtensions.TrimMemory`; `TrimField` replaced its last caller (#867). (#902)
+- Dependabot no longer bumps Microsoft.CodeAnalysis.CSharp and Microsoft.CodeAnalysis.Analyzers. The in-repo analyzer must not reference a newer Roslyn than the SDK compiler that loads it, so those packages are bumped by hand with the SDK. (#857)
+- Source comments about the obsolete-member removal and the options-record derivation now name their tracking issues (#373, #486, #495; not before 2027-01-15) instead of the passed 2026-12-15 date. (#870)
+- Remove the test-only progress-timer constructors and the `CreateProgressTimer` overrides from every stage; the stages now inherit the base class's progress timer unchanged, and the tests drive progress ticks through TestKit's `ManualProgressTimerCore`. (#866)
+
 ## [0.15.0] - 2026-12-07
 
 ### Breaking changes
