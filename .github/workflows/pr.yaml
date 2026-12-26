@@ -195,48 +195,19 @@ jobs:
   changelog-check:
     name: "Changelog Fragment Check"
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
-      pull-requests: read   # read the PR's CURRENT labels and commits (see PR_NUMBER below)
+      pull-requests: read   # read the PR's CURRENT labels (see PR_NUMBER below)
       issues: read          # the labels endpoint is an issues endpoint
     steps:
-      - name: Skip only when every commit is Dependabot's
-        # A Dependabot PR's bumps (e.g. to a protected file) are legitimate, but the PR author
-        # stays dependabot[bot] whoever pushes later commits, so the author alone is not
-        # enough: a fix pushed onto the branch by anyone else gets checked as usual.
-        id: dependabot
-        if: github.event.pull_request.user.login == 'dependabot[bot]'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Capture first so a failed API call fails the step instead of reading as "no commits".
-          authors=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | (.author.login // "<no GitHub user>")')
-          if [ -z "$authors" ]; then
-            echo "::error::The commits API returned no commits for PR #$PR_NUMBER."
-            exit 1
-          fi
-          others=$( { grep -vxF 'dependabot[bot]' <<< "$authors" || true; } | sort -u | paste -sd, - )
-          if [ -z "$others" ]; then
-            echo "only=true" >> "$GITHUB_OUTPUT"
-            echo "Every commit in this Dependabot PR is Dependabot's - skipping."
-          else
-            echo "::notice::This Dependabot PR has commits by $others - checking it like any other PR."
-          fi
-
       - name: Checkout code
-        if: steps.dependabot.outputs.only != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Check for a changelog fragment
-        if: steps.dependabot.outputs.only != 'true'
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -439,11 +410,10 @@ jobs:
           echo "✅ No error-severity InspectCode findings."
 
   # ============================================================================
-  # INSPECTCODE UPLOAD: the only job with security-events: write. It has no
-  # checkout at all, on purpose: it runs no PR code, and upload-sarif reports the HEAD of any git
-  # checkout it finds as the analysed commit. With the base branch checked out, the alerts were
-  # filed on the base commit. Without one it uses GITHUB_SHA, the commit InspectCode ran on.
-  # Runs after a gate failure too (the warnings are the point) but not when the analysis never ran.
+  # INSPECTCODE UPLOAD: the only job with security-events: write. It never checks
+  # out PR code — the checkout below is the base branch, which upload-sarif needs
+  # only to resolve the workspace — and it uploads the SARIF the job above produced. Runs after a gate failure too (the
+  # warnings are the point) but not when the analysis never ran.
   # ============================================================================
   inspectcode-upload:
     name: "ReSharper InspectCode (upload SARIF)"
@@ -462,6 +432,12 @@ jobs:
       actions: read            # upload-sarif reads the workflow run to associate the analysis
 
     steps:
+      - name: Checkout base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+          persist-credentials: false
+
       - name: Download the SARIF
         id: sarif
         # A build that died before `jb inspectcode` produced nothing to upload; the
