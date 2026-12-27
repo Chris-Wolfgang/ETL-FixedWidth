@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/getting-started.md/#L1">
+      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/docfx_project/docs/getting-started.md/#L1">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -82,7 +82,7 @@
 <p>This guide will help you quickly get up and running with Wolfgang.Etl.FixedWidth.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>.NET 10.0 SDK to follow this guide (the package also targets net462, net481, netstandard2.0, net5.0, net6.0, and net7.0 for older runtimes)</li>
+<li>A project targeting any framework the package ships for: net462, net481, netstandard2.0, net5.0, net6.0, net7.0, net8.0, net10.0 or net11.0 (the .NET 11 SDK is needed only to build this repository)</li>
 </ul>
 <h2 id="installation">Installation</h2>
 <h3 id="via-nuget-package-manager">Via NuGet Package Manager</h3>
@@ -243,7 +243,7 @@ await using var stream = File.OpenRead(&quot;accounts.dat&quot;);
 using var extractor = new FixedWidthBinaryExtractor&lt;AccountRecord&gt;(stream);
 await foreach (var account in extractor.ExtractAsync(CancellationToken.None)) { /* … */ }
 </code></pre>
-<p>Text fields decode with the encoding (ASCII by default). For EBCDIC, register the code-page provider and pass the encoding: <code>Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)</code> then <code>new FixedWidthBinaryExtractor&lt;AccountRecord&gt;(stream, Encoding.GetEncoding(&quot;IBM037&quot;))</code>. Writing is symmetric via <code>FixedWidthBinaryLoader&lt;T&gt;</code>. See the <a href="examples.html#binaryrecords">BinaryRecords example</a>.</p>
+<p>Text fields decode with the encoding (ASCII by default). For EBCDIC, register the code-page provider and pass the encoding: <code>Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)</code> then <code>new FixedWidthBinaryExtractor&lt;AccountRecord&gt;(stream, new FixedWidthBinaryExtractorOptions { Encoding = Encoding.GetEncoding(&quot;IBM037&quot;) })</code>. Writing is symmetric via <code>FixedWidthBinaryLoader&lt;T&gt;</code>. See the <a href="examples.html#binaryrecords">BinaryRecords example</a>.</p>
 <h3 id="transforming-between-layouts">Transforming between layouts</h3>
 <p><code>FixedWidthTransformer&lt;TSource, TDestination&gt;</code> reformats records from one layout to another (reorder, add/remove, or format-convert fields) as the projection stage between an extractor and a loader:</p>
 <pre><code class="lang-csharp">using var extractor   = new FixedWidthExtractor&lt;LegacyRecord&gt;(sourceReader);
@@ -273,9 +273,11 @@ await foreach (var record in extractor.ExtractAsync(token))
 }
 </code></pre>
 <p>From a file or other <code>Stream</code>, the encoding travels on the options record (the <code>TextReader</code> form above already knows its encoding, so it takes no record):</p>
-<pre><code class="lang-csharp">using var extractor = new FixedWidthMultiRecordExtractor
+<pre><code class="lang-csharp">// The extractor never disposes a caller-supplied stream (ADR 0008), so own it here.
+using var stream = File.OpenRead(&quot;batch.txt&quot;);
+using var extractor = new FixedWidthMultiRecordExtractor
 (
-    File.OpenRead(&quot;batch.txt&quot;),
+    stream,
     new FixedWidthMultiRecordExtractorOptions { Encoding = Encoding.Latin1 }
 )
     .When(line =&gt; line[0] == 'H', typeof(HeaderRecord))
@@ -351,7 +353,7 @@ await EtlPipeline
 <h2 id="common-issues">Common Issues</h2>
 <ul>
 <li><strong>FieldOverflowException during loading</strong> — a value exceeds its declared field length. Either increase the <code>Length</code> in <code>[FixedWidthField]</code> or switch to <code>FixedWidthConverter.Truncate</code>.</li>
-<li><strong>MalformedLineException during extraction</strong> — a line is shorter or longer than expected. Set <code>MalformedLineHandling</code> to <code>Skip</code> to ignore such lines, or correct the input data.</li>
+<li><strong>MalformedLineException during extraction</strong> — a line is shorter than the layout (<code>LineTooShortException</code>) or a field value cannot be converted (<code>FieldConversionException</code>). Characters past the last field are ignored, so an over-long line is not an error. Set <code>MalformedLineHandling</code> to <code>Skip</code> to ignore such lines, or correct the input data.</li>
 </ul>
 <h2 id="additional-resources">Additional Resources</h2>
 <ul>
@@ -363,7 +365,7 @@ await EtlPipeline
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/getting-started.md/#L1" class="edit-link">Edit this page</a>
+          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/docfx_project/docs/getting-started.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

@@ -1056,24 +1056,6 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor(Of TRecord).CreateProgressReport
   nameWithType: FixedWidthBinaryExtractor<TRecord>.CreateProgressReport
   nameWithType.vb: FixedWidthBinaryExtractor(Of TRecord).CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryExtractor_1_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor(Of TRecord).CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthBinaryExtractor<TRecord>.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthBinaryExtractor(Of TRecord).CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor`1.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryExtractor_1_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor`1.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor<TRecord>.CreateProgressTimer
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor(Of TRecord).CreateProgressTimer
-  nameWithType: FixedWidthBinaryExtractor<TRecord>.CreateProgressTimer
-  nameWithType.vb: FixedWidthBinaryExtractor(Of TRecord).CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor`1.Encoding
   name: Encoding
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryExtractor_1_Encoding
@@ -1250,24 +1232,6 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader(Of TRecord).CreateProgressReport
   nameWithType: FixedWidthBinaryLoader<TRecord>.CreateProgressReport
   nameWithType.vb: FixedWidthBinaryLoader(Of TRecord).CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryLoader_1_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader(Of TRecord).CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthBinaryLoader<TRecord>.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthBinaryLoader(Of TRecord).CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader`1.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryLoader_1_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader`1.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader<TRecord>.CreateProgressTimer
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader(Of TRecord).CreateProgressTimer
-  nameWithType: FixedWidthBinaryLoader<TRecord>.CreateProgressTimer
-  nameWithType.vb: FixedWidthBinaryLoader(Of TRecord).CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader`1.Encoding
   name: Encoding
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthBinaryLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthBinaryLoader_1_Encoding
@@ -2537,24 +2501,6 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthExtractor(Of TRecord).CreateProgressReport
   nameWithType: FixedWidthExtractor<TRecord>.CreateProgressReport
   nameWithType.vb: FixedWidthExtractor(Of TRecord).CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthExtractor`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthExtractor_1_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthExtractor`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthExtractor<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthExtractor(Of TRecord).CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthExtractor<TRecord>.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthExtractor(Of TRecord).CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthExtractor`1.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthExtractor_1_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthExtractor`1.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthExtractor<TRecord>.CreateProgressTimer
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthExtractor(Of TRecord).CreateProgressTimer
-  nameWithType: FixedWidthExtractor<TRecord>.CreateProgressTimer
-  nameWithType.vb: FixedWidthExtractor(Of TRecord).CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthExtractor`1.CurrentByteOffset
   name: CurrentByteOffset
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthExtractor-1.html#Wolfgang_Etl_FixedWidth_FixedWidthExtractor_1_CurrentByteOffset
@@ -3270,24 +3216,6 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthLoader(Of TRecord).CreateProgressReport
   nameWithType: FixedWidthLoader<TRecord>.CreateProgressReport
   nameWithType.vb: FixedWidthLoader(Of TRecord).CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthLoader`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthLoader_1_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthLoader`1.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthLoader<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthLoader(Of TRecord).CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthLoader<TRecord>.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthLoader(Of TRecord).CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthLoader`1.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthLoader_1_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthLoader`1.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthLoader<TRecord>.CreateProgressTimer
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthLoader(Of TRecord).CreateProgressTimer
-  nameWithType: FixedWidthLoader<TRecord>.CreateProgressTimer
-  nameWithType.vb: FixedWidthLoader(Of TRecord).CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthLoader`1.CurrentLineNumber
   name: CurrentLineNumber
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthLoader-1.html#Wolfgang_Etl_FixedWidth_FixedWidthLoader_1_CurrentLineNumber
@@ -3525,22 +3453,6 @@ references:
   isSpec: "True"
   fullName: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressReport
   nameWithType: FixedWidthMultiRecordExtractor.CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.html#Wolfgang_Etl_FixedWidth_FixedWidthMultiRecordExtractor_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthMultiRecordExtractor.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthMultiRecordExtractor.CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.html#Wolfgang_Etl_FixedWidth_FixedWidthMultiRecordExtractor_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CreateProgressTimer
-  nameWithType: FixedWidthMultiRecordExtractor.CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.CurrentFilteredLineCount
   name: CurrentFilteredLineCount
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractor.html#Wolfgang_Etl_FixedWidth_FixedWidthMultiRecordExtractor_CurrentFilteredLineCount
@@ -4263,24 +4175,6 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthTransformer(Of TSource, TDestination).CreateProgressReport
   nameWithType: FixedWidthTransformer<TSource, TDestination>.CreateProgressReport
   nameWithType.vb: FixedWidthTransformer(Of TSource, TDestination).CreateProgressReport
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name: CreateProgressTimer(IProgress<FixedWidthReport>)
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthTransformer-2.html#Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__
-  commentId: M:Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})
-  name.vb: CreateProgressTimer(IProgress(Of FixedWidthReport))
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthTransformer<TSource, TDestination>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport>)
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthTransformer(Of TSource, TDestination).CreateProgressTimer(System.IProgress(Of Wolfgang.Etl.FixedWidth.FixedWidthReport))
-  nameWithType: FixedWidthTransformer<TSource, TDestination>.CreateProgressTimer(IProgress<FixedWidthReport>)
-  nameWithType.vb: FixedWidthTransformer(Of TSource, TDestination).CreateProgressTimer(IProgress(Of FixedWidthReport))
-- uid: Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer*
-  name: CreateProgressTimer
-  href: api/Wolfgang.Etl.FixedWidth.FixedWidthTransformer-2.html#Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_CreateProgressTimer_
-  commentId: Overload:Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer
-  isSpec: "True"
-  fullName: Wolfgang.Etl.FixedWidth.FixedWidthTransformer<TSource, TDestination>.CreateProgressTimer
-  fullName.vb: Wolfgang.Etl.FixedWidth.FixedWidthTransformer(Of TSource, TDestination).CreateProgressTimer
-  nameWithType: FixedWidthTransformer<TSource, TDestination>.CreateProgressTimer
-  nameWithType.vb: FixedWidthTransformer(Of TSource, TDestination).CreateProgressTimer
 - uid: Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.TransformWorkerAsync(System.Collections.Generic.IAsyncEnumerable{`0},System.Threading.CancellationToken)
   name: TransformWorkerAsync(IAsyncEnumerable<TSource>, CancellationToken)
   href: api/Wolfgang.Etl.FixedWidth.FixedWidthTransformer-2.html#Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_TransformWorkerAsync_System_Collections_Generic_IAsyncEnumerable__0__System_Threading_CancellationToken_
@@ -4455,6 +4349,24 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).MalformedLineHandling
   nameWithType: IFixedWidthExtractorBuilder<T>.MalformedLineHandling
   nameWithType.vb: IFixedWidthExtractorBuilder(Of T).MalformedLineHandling
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.OnError(System.Action{Wolfgang.Etl.FixedWidth.FixedWidthError})
+  name: OnError(Action<FixedWidthError>?)
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_OnError_System_Action_Wolfgang_Etl_FixedWidth_FixedWidthError__
+  commentId: M:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.OnError(System.Action{Wolfgang.Etl.FixedWidth.FixedWidthError})
+  name.vb: OnError(Action(Of FixedWidthError))
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.OnError(System.Action<Wolfgang.Etl.FixedWidth.FixedWidthError>?)
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).OnError(System.Action(Of Wolfgang.Etl.FixedWidth.FixedWidthError))
+  nameWithType: IFixedWidthExtractorBuilder<T>.OnError(Action<FixedWidthError>?)
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).OnError(Action(Of FixedWidthError))
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.OnError*
+  name: OnError
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_OnError_
+  commentId: Overload:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.OnError
+  isSpec: "True"
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.OnError
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).OnError
+  nameWithType: IFixedWidthExtractorBuilder<T>.OnError
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).OnError
 - uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.RecordValidator(System.Func{`0,Wolfgang.Etl.FixedWidth.ValidationResult})
   name: RecordValidator(Func<T, ValidationResult>)
   href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_RecordValidator_System_Func__0_Wolfgang_Etl_FixedWidth_ValidationResult__
@@ -4473,6 +4385,60 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).RecordValidator
   nameWithType: IFixedWidthExtractorBuilder<T>.RecordValidator
   nameWithType.vb: IFixedWidthExtractorBuilder(Of T).RecordValidator
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  name: Schema(FixedWidthSchema?)
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_Schema_Wolfgang_Etl_FixedWidth_FixedWidthSchema_
+  commentId: M:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  name.vb: Schema(FixedWidthSchema)
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema?)
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  nameWithType: IFixedWidthExtractorBuilder<T>.Schema(FixedWidthSchema?)
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).Schema(FixedWidthSchema)
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.Schema*
+  name: Schema
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_Schema_
+  commentId: Overload:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.Schema
+  isSpec: "True"
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.Schema
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).Schema
+  nameWithType: IFixedWidthExtractorBuilder<T>.Schema
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).Schema
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.StartByteOffset(System.Int64)
+  name: StartByteOffset(long)
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_StartByteOffset_System_Int64_
+  commentId: M:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.StartByteOffset(System.Int64)
+  name.vb: StartByteOffset(Long)
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.StartByteOffset(long)
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).StartByteOffset(Long)
+  nameWithType: IFixedWidthExtractorBuilder<T>.StartByteOffset(long)
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).StartByteOffset(Long)
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.StartByteOffset*
+  name: StartByteOffset
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_StartByteOffset_
+  commentId: Overload:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.StartByteOffset
+  isSpec: "True"
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.StartByteOffset
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).StartByteOffset
+  nameWithType: IFixedWidthExtractorBuilder<T>.StartByteOffset
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).StartByteOffset
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.TrackByteOffset(System.Boolean)
+  name: TrackByteOffset(bool)
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_TrackByteOffset_System_Boolean_
+  commentId: M:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.TrackByteOffset(System.Boolean)
+  name.vb: TrackByteOffset(Boolean)
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.TrackByteOffset(bool)
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).TrackByteOffset(Boolean)
+  nameWithType: IFixedWidthExtractorBuilder<T>.TrackByteOffset(bool)
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).TrackByteOffset(Boolean)
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.TrackByteOffset*
+  name: TrackByteOffset
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_TrackByteOffset_
+  commentId: Overload:Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.TrackByteOffset
+  isSpec: "True"
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder<T>.TrackByteOffset
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder(Of T).TrackByteOffset
+  nameWithType: IFixedWidthExtractorBuilder<T>.TrackByteOffset
+  nameWithType.vb: IFixedWidthExtractorBuilder(Of T).TrackByteOffset
 - uid: Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder`1.ValueParser(Wolfgang.Etl.FixedWidth.FixedWidthValueParser)
   name: ValueParser(FixedWidthValueParser)
   href: api/Wolfgang.Etl.FixedWidth.IFixedWidthExtractorBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthExtractorBuilder_1_ValueParser_Wolfgang_Etl_FixedWidth_FixedWidthValueParser_
@@ -4588,6 +4554,24 @@ references:
   fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder(Of T).IsDryRun
   nameWithType: IFixedWidthLoaderBuilder<T>.IsDryRun
   nameWithType.vb: IFixedWidthLoaderBuilder(Of T).IsDryRun
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder`1.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  name: Schema(FixedWidthSchema?)
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthLoaderBuilder_1_Schema_Wolfgang_Etl_FixedWidth_FixedWidthSchema_
+  commentId: M:Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder`1.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  name.vb: Schema(FixedWidthSchema)
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema?)
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder(Of T).Schema(Wolfgang.Etl.FixedWidth.FixedWidthSchema)
+  nameWithType: IFixedWidthLoaderBuilder<T>.Schema(FixedWidthSchema?)
+  nameWithType.vb: IFixedWidthLoaderBuilder(Of T).Schema(FixedWidthSchema)
+- uid: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder`1.Schema*
+  name: Schema
+  href: api/Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthLoaderBuilder_1_Schema_
+  commentId: Overload:Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder`1.Schema
+  isSpec: "True"
+  fullName: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder<T>.Schema
+  fullName.vb: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder(Of T).Schema
+  nameWithType: IFixedWidthLoaderBuilder<T>.Schema
+  nameWithType.vb: IFixedWidthLoaderBuilder(Of T).Schema
 - uid: Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder`1.ValueConverter(System.Func{System.Object,Wolfgang.Etl.FixedWidth.FieldContext,System.String})
   name: ValueConverter(Func<object, FieldContext, string>)
   href: api/Wolfgang.Etl.FixedWidth.IFixedWidthLoaderBuilder-1.html#Wolfgang_Etl_FixedWidth_IFixedWidthLoaderBuilder_1_ValueConverter_System_Func_System_Object_Wolfgang_Etl_FixedWidth_FieldContext_System_String__

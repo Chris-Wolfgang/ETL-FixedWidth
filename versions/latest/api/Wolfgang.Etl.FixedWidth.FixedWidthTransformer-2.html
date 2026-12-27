@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/new/v0.15.0/apiSpec/new?filename=Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2.md&amp;value=---%0Auid%3A%20Wolfgang.Etl.FixedWidth.FixedWidthTransformer%602%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/new/v0.16.0/apiSpec/new?filename=Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2.md&amp;value=---%0Auid%3A%20Wolfgang.Etl.FixedWidth.FixedWidthTransformer%602%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -82,7 +82,7 @@
 
   <h1 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2" class="text-break">
     <span dir="auto">Class FixedWidthTransformer&lt;TSource, TDestination&gt;</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -231,7 +231,7 @@ continues with the next source item. Cancellation is never treated as an item fa
 
   <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2__ctor_System_Func__0__1__Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_FixedWidth_FixedWidthTransformer__0__1___" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.#ctor(System.Func{`0,`1},Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.FixedWidth.FixedWidthTransformer{`0,`1}})">
     <span dir="auto">FixedWidthTransformer(Func&lt;TSource, TDestination&gt;, ILogger&lt;FixedWidthTransformer&lt;TSource, TDestination&gt;&gt;?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L77"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a transformer that projects each source record with <code class="paramref">transform</code>.
@@ -277,11 +277,11 @@ is disabled.</p>
 
   <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2__ctor_System_Func__0__1__Wolfgang_Etl_FixedWidth_FixedWidthTransformerOptions_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_FixedWidth_FixedWidthTransformer__0__1___" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.#ctor(System.Func{`0,`1},Wolfgang.Etl.FixedWidth.FixedWidthTransformerOptions,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.FixedWidth.FixedWidthTransformer{`0,`1}})">
     <span dir="auto">FixedWidthTransformer(Func&lt;TSource, TDestination&gt;, FixedWidthTransformerOptions?, ILogger&lt;FixedWidthTransformer&lt;TSource, TDestination&gt;&gt;?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L99"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Wolfgang.Etl.FixedWidth.FixedWidthTransformer-2.html">FixedWidthTransformer&lt;TSource, TDestination&gt;</a> with the base-stage
-configuration taken from <code class="paramref">options</code> (ADR-0009).</p>
+configuration taken from <code class="paramref">options</code> (ETL-Abstractions ADR-0009).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -328,7 +328,7 @@ configuration taken from <code class="paramref">options</code> (ADR-0009).</p>
 
   <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_ByMatchingProperties" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.ByMatchingProperties">
     <span dir="auto">ByMatchingProperties()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L157"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L139"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a transformer that copies every source property to the destination
@@ -364,7 +364,7 @@ fields).</p>
 
   <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_CreateProgressReport" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressReport">
     <span dir="auto">CreateProgressReport()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L288"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L270"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a progress report object of type TProgress.</p>
@@ -393,52 +393,11 @@ fields).</p>
 
 
 
-  <a id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_CreateProgressTimer_" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer*" data-overload></a>
-
-  <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_CreateProgressTimer_System_IProgress_Wolfgang_Etl_FixedWidth_FixedWidthReport__" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.CreateProgressTimer(System.IProgress{Wolfgang.Etl.FixedWidth.FixedWidthReport})">
-    <span dir="auto">CreateProgressTimer(IProgress&lt;FixedWidthReport&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L304"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Creates the <span class="xref">Wolfgang.Etl.Abstractions.IProgressTimer</span> used to drive progress callbacks.
-Override this method in a derived class to inject a custom timer
-(for example, a custom implementation that allows manual control in unit tests).</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">protected override IProgressTimer CreateProgressTimer(IProgress&lt;FixedWidthReport&gt; progress)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>progress</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iprogress-1">IProgress</a>&lt;<a class="xref" href="Wolfgang.Etl.FixedWidth.FixedWidthReport.html">FixedWidthReport</a>&gt;</dt>
-    <dd><p>The progress sink that will receive callbacks.</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><span class="xref">IProgressTimer</span></dt>
-    <dd><p>A started <span class="xref">Wolfgang.Etl.Abstractions.IProgressTimer</span> instance.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
   <a id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_TransformWorkerAsync_" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.TransformWorkerAsync*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_FixedWidth_FixedWidthTransformer_2_TransformWorkerAsync_System_Collections_Generic_IAsyncEnumerable__0__System_Threading_CancellationToken_" data-uid="Wolfgang.Etl.FixedWidth.FixedWidthTransformer`2.TransformWorkerAsync(System.Collections.Generic.IAsyncEnumerable{`0},System.Threading.CancellationToken)">
     <span dir="auto">TransformWorkerAsync(IAsyncEnumerable&lt;TSource&gt;, CancellationToken)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L169"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L152"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The worker method that performs the actual transformation.</p>
@@ -460,7 +419,7 @@ Override this method in a derived class to inject a custom timer
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.iasyncenumerable-1">IAsyncEnumerable</a>&lt;TDestination&gt;</dt>
-    <dd><p>IAsyncEnumerable&lt;TDestination&gt; - The result may be an empty sequence if no data is available or if the transformation fails.</p>
+    <dd><p>IAsyncEnumerable&lt;TDestination&gt; - The sequence is empty when no data is available; a failure surfaces as an exception during enumeration (see <code>ErrorPolicy</code> for per-item handling).</p>
 </dd>
   </dl>
 
@@ -478,7 +437,7 @@ Override this method in a derived class to inject a custom timer
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L45" class="edit-link">Edit this page</a>
+          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/src/Wolfgang.Etl.FixedWidth/FixedWidthTransformer.cs/#L45" class="edit-link">Edit this page</a>
         </div>
 
 

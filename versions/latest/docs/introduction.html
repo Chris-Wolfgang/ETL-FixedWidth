@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/introduction.md/#L1">
+      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/docfx_project/docs/introduction.md/#L1">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -93,8 +93,8 @@
 <li><strong>LineFilter for custom line control</strong> — supply a delegate to include or exclude lines before parsing</li>
 <li><strong>Timer-based progress reporting</strong> — periodic <code>FixedWidthReport</code> snapshots via the Abstractions progress-timer infrastructure</li>
 <li><strong>Zero-copy parsing with ReadOnlyMemory&lt;char&gt;</strong> — slices line data without allocating intermediate strings where possible</li>
-<li><strong>Span-based numeric parsing on net8.0+</strong> — uses <code>ISpanParsable&lt;T&gt;</code> for allocation-free numeric conversion on modern runtimes</li>
-<li><strong>Compiled delegates for reflection-free field access</strong> — property getters and setters are compiled once and cached for fast field access</li>
+<li><strong>Span-based numeric parsing on net5.0+</strong> — numeric and date fields are parsed from <code>ReadOnlySpan&lt;char&gt;</code> without allocating an intermediate string</li>
+<li><strong>Source-generated field access</strong> — the bundled generator emits property getters and setters for <code>[FixedWidthField]</code> types at build time (AOT- and trim-friendly); types it does not cover fall back to compiled delegates, built once and cached</li>
 <li><strong>Multi-TFM support</strong> — targets net462, net481, netstandard2.0, net5.0, net6.0, net7.0, net8.0, net10.0, and net11.0</li>
 </ul>
 <h2 id="getting-help">Getting Help</h2>
@@ -109,7 +109,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.15.0/docfx_project/docs/introduction.md/#L1" class="edit-link">Edit this page</a>
+          <a href="https://github.com/Chris-Wolfgang/ETL-FixedWidth/blob/v0.16.0/docfx_project/docs/introduction.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>
