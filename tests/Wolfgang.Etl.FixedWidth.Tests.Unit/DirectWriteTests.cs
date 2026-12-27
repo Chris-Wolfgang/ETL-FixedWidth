@@ -235,12 +235,11 @@ public class DirectWriteTests
 
         var result = WriteRecordToString(record, fieldMap, "|");
 
-        // Field 0 (10) || skip 1 (8 spaces) Field 2 (10)
-        // The gap delimiter is emitted before the skip gap, then the skip
-        // content and field content are written contiguously.
+        // Field 0 (10) | skip 1 (8 spaces) | Field 2 (10): the skip column sits
+        // between delimiters like any other column (#782).
         Assert.Equal
         (
-            "John      ||        Smith     ",
+            "John      |        |Smith     ",
             result
         );
     }
@@ -280,12 +279,11 @@ public class DirectWriteTests
 
         var result = WriteRecordToString(record, fieldMap, "|");
 
-        // | skip 0 (5 spaces) Field 1 (10) | Field 2 (10)
-        // The leading skip gap is preceded by its delimiter, then the
-        // field content follows contiguously.
+        // skip 0 (5 spaces) | Field 1 (10) | Field 2 (10): no delimiter before
+        // column 0, one after the leading skip (#782).
         Assert.Equal
         (
-            "|     John      |Smith     ",
+            "     |John      |Smith     ",
             result
         );
     }
@@ -339,10 +337,10 @@ public class DirectWriteTests
 
         var result = WriteHeaderToString(fieldMap, "|");
 
-        // FirstName(10) || skip(8 spaces) LastName(10)
+        // FirstName(10) | skip(8 spaces) | LastName(10)
         Assert.Equal
         (
-            "FirstName ||        LastName  ",
+            "FirstName |        |LastName  ",
             result
         );
     }
@@ -414,12 +412,26 @@ public class DirectWriteTests
 
         var result = WriteSeparatorToString(fieldMap, '-', "|");
 
-        // Field 0 (10) || skip+Field 2 (8+10 = 18)
+        // Field 0 (10) | skip (8) | Field 2 (10)
         Assert.Equal
         (
-            "----------||------------------",
+            "----------|--------|----------",
             result
         );
+    }
+
+
+
+    [Fact]
+    public void A_record_written_with_a_skip_column_and_a_delimiter_parses_back()
+    {
+        var fieldMap = FieldMap.GetResult<SkipMiddleRecord>();
+        var line = WriteRecordToString(new SkipMiddleRecord { FirstName = "John", LastName = "Smith" }, fieldMap, "|");
+
+        var parsed = FixedWidthLineParser.ParseLine<SkipMiddleRecord>(line, 1, fieldMap, "|");
+
+        Assert.Equal("John", parsed.FirstName);
+        Assert.Equal("Smith", parsed.LastName);
     }
 
 

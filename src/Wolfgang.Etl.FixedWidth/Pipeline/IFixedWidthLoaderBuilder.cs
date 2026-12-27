@@ -84,9 +84,20 @@ public interface IFixedWidthLoaderBuilder<T> : IEtlPipelineSink
 
     /// <summary>
     /// Sets <see cref="FixedWidthLoader{T}.IsDryRun"/> — when enabled the pipeline runs and validates but
-    /// writes nothing to the output.
+    /// writes nothing to the output. A path target is not opened on a dry run, so an existing file keeps
+    /// its contents and a missing one is not created.
     /// </summary>
     /// <param name="isDryRun"><see langword="true"/> to run without writing output.</param>
     /// <returns>The same builder, for chaining.</returns>
     IFixedWidthLoaderBuilder<T> IsDryRun(bool isDryRun);
+
+
+
+    /// <summary>
+    /// Sets <see cref="FixedWidthLoaderOptions.Schema"/> — an explicit layout that overrides the
+    /// attribute-derived one, for a record type defined in code.
+    /// </summary>
+    /// <param name="schema">The schema to write with, or <see langword="null"/> to use the attributes.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    IFixedWidthLoaderBuilder<T> Schema(FixedWidthSchema? schema);
 }

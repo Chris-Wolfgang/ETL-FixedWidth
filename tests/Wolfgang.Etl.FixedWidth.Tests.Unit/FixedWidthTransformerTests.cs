@@ -348,6 +348,159 @@ public class FixedWidthTransformerTests
 
 
 
+    [Fact]
+    public async Task MaximumItemCount_stops_pulling_from_the_source_once_the_cap_is_reached()
+    {
+        var pulled = 0;
+
+        async IAsyncEnumerable<Src> Counting()
+        {
+            await Task.CompletedTask;
+            for (var i = 0; i < 5; i++)
+            {
+                pulled++;
+                yield return new Src { Name = "n" + i };
+            }
+        }
+
+        using var transformer = new FixedWidthTransformer<Src, Dst>
+        (
+            s => new Dst { Name = s.Name },
+            new FixedWidthTransformerOptions { MaximumItemCount = 2 }
+        );
+
+        var results = await transformer.TransformAsync(Counting(), CancellationToken.None).ToListAsync();
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal(2, pulled);
+    }
+
+
+
+    [Fact]
+    public async Task A_null_source_record_is_named_in_the_exception_message()
+    {
+        using var transformer = new FixedWidthTransformer<Src, Dst>(s => new Dst { Name = s.Name });
+
+        static async IAsyncEnumerable<Src> OnlyNull()
+        {
+            await Task.CompletedTask;
+            yield return null!;
+        }
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await transformer.TransformAsync(OnlyNull(), CancellationToken.None).ToListAsync());
+
+        Assert.Equal("Cannot transform a null source record.", ex.Message);
+    }
+
+
+
+    [Fact]
+    public async Task Each_failing_item_is_numbered_by_its_position_in_the_source()
+    {
+        var numbers = new List<long>();
+        using var transformer = new FixedWidthTransformer<Src, Dst>
+        (
+            s => string.Equals(s.Name, "alice", StringComparison.Ordinal) ? new Dst { Name = s.Name } : throw new FormatException("bad"),
+            new FixedWidthTransformerOptions
+            {
+                ErrorPolicy = context =>
+                {
+                    numbers.Add(context.ItemNumber);
+                    return ItemErrorAction.Skip;
+                },
+            }
+        );
+
+        await transformer.TransformAsync(ToAsync(Sources), CancellationToken.None).ToListAsync();
+
+        Assert.Equal(new[] { 2L, 3L }, numbers);
+    }
+
+
+
+    [Fact]
+    public async Task Progress_line_number_counts_skipped_and_transformed_items()
+    {
+        var timer = new ManualProgressTimerCore();
+        var sink = new CollectingProgress();
+        using var transformer = new FixedWidthTransformer<Src, Dst>
+        (
+            s => new Dst { Name = s.Name },
+            new FixedWidthTransformerOptions { SkipItemCount = 1 }
+        );
+        transformer.WithManualProgressTimer(timer);
+
+        await foreach (var _ in transformer.TransformAsync(ToAsync(Sources), sink, CancellationToken.None))
+        {
+            timer.Tick();
+        }
+
+        var last = sink.Reports[sink.Reports.Count - 1];
+        Assert.Equal(2, last.CurrentItemCount);
+        Assert.Equal(3, last.CurrentLineNumber);
+    }
+
+
+
+    [Fact]
+    public void ByMatchingProperties_without_parameterless_ctor_names_the_type_and_the_factory()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(FixedWidthTransformer<Src, NoParameterlessCtor>.ByMatchingProperties);
+
+        Assert.Equal
+        (
+            $"Type '{typeof(NoParameterlessCtor).FullName}' needs a public parameterless constructor " +
+            "for FixedWidthTransformer.ByMatchingProperties().",
+            ex.Message
+        );
+    }
+
+
+
+    private sealed class GuardedSource
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string Locked { get; set; } = "source";
+
+#pragma warning disable CA1044, S2376 // a setter-only public surface is the case under test
+        public string Hidden { private get; set; } = "source";
+#pragma warning restore CA1044, S2376
+
+        public string ReadHidden() => Hidden;
+    }
+
+
+
+    private sealed class GuardedDestination
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string Locked { get; private set; } = "destination";
+
+        public string Hidden { get; set; } = "destination";
+    }
+
+
+
+    [Fact]
+    public async Task ByMatchingProperties_copies_only_through_a_public_getter_and_a_public_setter()
+    {
+        using var transformer = FixedWidthTransformer<GuardedSource, GuardedDestination>.ByMatchingProperties();
+        var source = new GuardedSource { Name = "alice" };
+
+        var result = Assert.Single(await transformer.TransformAsync(ToAsync(new[] { source }), CancellationToken.None).ToListAsync());
+
+        Assert.Equal("alice", result.Name);
+        Assert.Equal("destination", result.Locked);
+        Assert.Equal("destination", result.Hidden);
+        Assert.Equal("source", source.ReadHidden());
+    }
+
+
+
     // A one-record source that records whether anything pulled from it.
     private sealed class TrackedSource
     {

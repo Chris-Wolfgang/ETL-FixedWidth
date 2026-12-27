@@ -133,6 +133,15 @@ public sealed class FixedWidthFieldAttribute : Attribute
     /// The character used to pad this field to its full <see cref="Length"/> during
     /// a write (load) operation. Defaults to <c>' '</c> (space).
     /// </summary>
+    /// <remarks>
+    /// With <see cref="FieldAlignment.Right"/> and <c>Pad = '0'</c> a leading sign is
+    /// written before the zeros (<c>-0042</c>). When <see cref="TrimValue"/> is
+    /// <see langword="true"/>, reading removes a non-space pad character from the padded
+    /// side again (leading for a right-aligned field, trailing for a left-aligned one),
+    /// keeping one character of an all-digit-pad value, so <c>00000</c> reads as
+    /// <c>0</c>. A value that really ends (or, right-aligned, starts) with the pad
+    /// character loses it on the round trip, as trailing spaces do with the default pad.
+    /// </remarks>
     public char Pad { get; set; } = ' ';
 
 

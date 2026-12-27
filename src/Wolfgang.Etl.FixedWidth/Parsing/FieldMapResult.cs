@@ -22,12 +22,14 @@ internal sealed class FieldMapResult
         IReadOnlyList<FieldDescriptor> descriptors,
         int expectedLineWidth,
         int totalColumnCount,
+        IReadOnlyList<int> columnWidths,
         Func<object> factory
     )
     {
         Descriptors = descriptors;
         ExpectedLineWidth = expectedLineWidth;
         TotalColumnCount = totalColumnCount;
+        ColumnWidths = columnWidths;
         Factory = factory;
     }
 
@@ -58,6 +60,15 @@ internal sealed class FieldMapResult
     /// <c>delimiter.Length * (TotalColumnCount - 1)</c>.
     /// </summary>
     internal int TotalColumnCount { get; }
+
+
+
+    /// <summary>
+    /// The width of every column, field and skip alike, in column order
+    /// (<see cref="TotalColumnCount"/> entries). The writer uses it to emit each skipped
+    /// column as its own padding segment between delimiters.
+    /// </summary>
+    internal IReadOnlyList<int> ColumnWidths { get; }
 
 
 
