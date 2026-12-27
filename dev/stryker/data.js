@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797748217243,
+  "lastUpdate": 1798353562893,
   "repoUrl": "https://github.com/Chris-Wolfgang/ETL-FixedWidth",
   "entries": {
     "Mutation score": [
@@ -296,6 +296,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
             "value": 75.9,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "id": "05ab88aa192d2252274da57bcbd21868792627fe",
+          "message": "ci: v0.16.0 configuration from develop\n\nThe protected half of the v0.16.0 release (the Protected Files Guard fails a\nPR that mixes protected and other files):\n\n- .editorconfig: trim/AOT/single-file analyzers at warning (ADR 0005, #871)\n- src/Wolfgang.Etl.FixedWidth/.editorconfig: removal-wave comments point at\n  their issues instead of the passed 2026-12-15 date (#870)\n- pr.yaml: the changelog check and protected-files skip for Dependabot only\n  when every commit is Dependabot's (#888); InspectCode SARIF upload on the\n  analysed commit (#909)\n- protected-files.yaml: nested Directory.Build files and gate inputs are\n  protected (#887); the Dependabot exemption needs every commit to be\n  Dependabot's (#888)\n- release.yaml: tag-push, draft-then-publish release flow (#898); docs deploy\n  only after the NuGet push succeeds (#877)\n- workflow-security.yaml removed, superseded by actions-audit.yaml (#878)\n\nMerge after the v0.16.0 release PR.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-26T22:25:24Z",
+          "url": "https://github.com/Chris-Wolfgang/ETL-FixedWidth/commit/05ab88aa192d2252274da57bcbd21868792627fe"
+        },
+        "date": 1798353559119,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.FixedWidth.Tests.Unit)",
+            "value": 87.03,
             "unit": "%"
           }
         ]
