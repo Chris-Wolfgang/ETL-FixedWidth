@@ -155,6 +155,7 @@ public sealed class FixedWidthSchemaBuilder<[DynamicallyAccessedMembers(TrimmedM
         var ordered = _entries.OrderBy(e => e.Index).ToList();
         var descriptors = new List<FieldDescriptor>();
         var fields = new List<FixedWidthFieldInfo>(ordered.Count);
+        var columnWidths = new List<int>(ordered.Count);
         var position = 0;
         var columnIndex = 0;
 
@@ -166,6 +167,7 @@ public sealed class FixedWidthSchemaBuilder<[DynamicallyAccessedMembers(TrimmedM
             }
 
             fields.Add(FixedWidthFieldInfo.From(new FieldMap.ColumnLayout(columnIndex, position, entry.Property, entry.Field, entry.Skip)));
+            columnWidths.Add(entry.Length);
             position += entry.Length;
             columnIndex++;
         }
@@ -175,6 +177,7 @@ public sealed class FixedWidthSchemaBuilder<[DynamicallyAccessedMembers(TrimmedM
             descriptors.AsReadOnly(),
             expectedLineWidth: position,
             totalColumnCount: columnIndex,
+            columnWidths: columnWidths.AsReadOnly(),
             factory: FieldMapResult.CompileFactory(typeof(T))
         );
 

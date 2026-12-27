@@ -114,6 +114,10 @@ internal sealed class FixedWidthLoaderBuilder<[DynamicallyAccessedMembers(Trimme
 
 
 
+    public IFixedWidthLoaderBuilder<T> Schema(FixedWidthSchema? schema) => Set(o => o with { Schema = schema });
+
+
+
     public Task RunAsync(IProgress<EtlPipelineProgress>? progress = null, CancellationToken token = default)
     {
         FixedWidthLoader<T> loader;
@@ -130,6 +134,12 @@ internal sealed class FixedWidthLoaderBuilder<[DynamicallyAccessedMembers(Trimme
             // Disposing the loader afterwards releases its internal writer; the caller's stream itself is left open.
             loader = new FixedWidthLoader<T>(_stream, new FixedWidthLoaderStreamOptions(_options, _encoding));
             owned = loader;
+        }
+        else if (_options.IsDryRun)
+        {
+            // Path sink on a dry run: the loader validates every record but writes nothing, so the
+            // target is not opened at all. Opening it (append: false) would truncate an existing file.
+            loader = new FixedWidthLoader<T>(TextWriter.Null, _options);
         }
         else
         {

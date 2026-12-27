@@ -5,7 +5,7 @@ Extractor and Loader for reading and writing fixed width files and text streams
 [![NuGet](https://img.shields.io/nuget/v/Wolfgang.Etl.FixedWidth.svg?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Wolfgang.Etl.FixedWidth/)
 [![Downloads](https://img.shields.io/nuget/dt/Wolfgang.Etl.FixedWidth.svg?logo=nuget&label=downloads)](https://www.nuget.org/packages/Wolfgang.Etl.FixedWidth/)
 [![PR build](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/pr.yaml?branch=main&event=push&label=PR%20build&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/pr.yaml)
-[![release](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/release.yaml?event=release&label=release&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/release.yaml)
+[![release](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/ETL-FixedWidth/release.yaml?label=release&logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth/actions/workflows/release.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-Multi--Targeted-purple.svg)](https://dotnet.microsoft.com/)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Chris-Wolfgang/ETL-FixedWidth)
@@ -26,6 +26,8 @@ dotnet add package Wolfgang.Etl.FixedWidth
 ## 📄 License
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
+
+The licenses of the NuGet packages this library depends on are listed in `THIRD-PARTY-NOTICES.md` at the root of the published `.nupkg`. The release workflow generates it from the package's dependency closure (`scripts/third-party-notices.ps1`), so it always matches the version you install. The License audit workflow uploads the same file as an artifact on every run.
 
 ---
 
@@ -627,7 +629,7 @@ docfx build     # Build HTML documentation
 # Documentation is generated in docfx_project/_site/
 ```
 
-The documentation is built and deployed to GitHub Pages by `docfx.yaml`, which `release.yaml` calls when a GitHub Release is published (it can also be run manually).
+The documentation is built and deployed to GitHub Pages by `docfx.yaml`, which `release.yaml` calls when a `v*` release tag is pushed (it can also be run manually).
 
 **Local Preview:**
 ```bash

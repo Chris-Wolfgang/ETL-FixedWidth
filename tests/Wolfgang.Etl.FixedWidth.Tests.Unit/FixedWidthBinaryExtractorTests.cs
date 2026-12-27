@@ -339,6 +339,22 @@ public sealed class FixedWidthBinaryExtractorTests
 
 
     [ExcludeFromCodeCoverage]
+    private sealed class NullableTextDateWithoutFormat
+    {
+        [FixedWidthBinaryField(0, 20, BinaryFieldType.Text)]
+        public DateTime? When { get; set; }
+    }
+
+
+    [ExcludeFromCodeCoverage]
+    private sealed class OneByteInteger
+    {
+        [FixedWidthBinaryField(0, 1, BinaryFieldType.Binary)]
+        public byte Value { get; set; }
+    }
+
+
+    [ExcludeFromCodeCoverage]
     private sealed class TooWideInteger
     {
         [FixedWidthBinaryField(0, 9, BinaryFieldType.Binary)]
@@ -439,6 +455,24 @@ public sealed class FixedWidthBinaryExtractorTests
         Assert.Contains(nameof(TextDateWithoutFormat.When), ex.Message, StringComparison.Ordinal);
         Assert.Contains("[FixedWidthBinaryField]", ex.Message, StringComparison.Ordinal);
         Assert.Contains("Format", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void GetResult_when_a_nullable_date_text_field_has_no_Format_throws_like_the_non_nullable_one()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => BinaryFieldMap.GetResult<NullableTextDateWithoutFormat>());
+
+        Assert.Contains("Format", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void GetResult_accepts_a_one_byte_binary_integer()
+    {
+        var map = BinaryFieldMap.GetResult<OneByteInteger>();
+
+        Assert.NotNull(map);
     }
 
 
@@ -544,6 +578,9 @@ public sealed class FixedWidthBinaryExtractorTests
         var result = await extractor.ExtractAsync(sink, CancellationToken.None).ToListAsync();
 
         Assert.Single(result);
+
+        // With no injected timer the base class's progress path still delivers the final report.
+        Assert.Equal(1, Assert.IsType<FixedWidthReport>(sink.Reports.LastOrDefault()).CurrentItemCount);
     }
 
 
@@ -880,5 +917,71 @@ public sealed class FixedWidthBinaryExtractorTests
         Assert.Equal((1, 2), (duplicate.A, duplicate.B));
         Assert.Equal(3L, signedBig.Value);
         Assert.Equal(4, fractionalToInt.Amount);
+    }
+
+
+    [Fact]
+    public void A_stream_that_cannot_be_read_is_rejected_with_its_reason()
+    {
+        using var writeOnly = new WriteOnlyStream();
+
+        var ex = Assert.Throws<ArgumentException>(() => new FixedWidthBinaryExtractor<Account>(writeOnly, options: null));
+
+        Assert.Equal("stream", ex.ParamName);
+        Assert.StartsWith("Stream must be readable.", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public async Task A_partial_last_record_message_gives_the_bytes_read_and_expected()
+    {
+        var data = Concat(Record("ACCT0001", 42, Balance1234_56), new byte[] { 0x41, 0x42, 0x43 });
+        using var extractor = new FixedWidthBinaryExtractor<Account>(new MemoryStream(data), options: null);
+
+        var ex = await Assert.ThrowsAsync<EndOfStreamException>(async () =>
+            await extractor.ExtractAsync(CancellationToken.None).ToListAsync());
+
+        Assert.Equal("Unexpected end of stream: a partial record of 3 bytes was read but 17 were expected.", ex.Message);
+    }
+
+
+    [Fact]
+    public async Task Cancelling_between_records_stops_the_extraction()
+    {
+        var data = Concat(Record("ACCT0001", 1, Balance1234_56), Record("ACCT0002", 2, Balance1234_56), Record("ACCT0003", 3, Balance1234_56));
+        using var extractor = new FixedWidthBinaryExtractor<Account>(new MemoryStream(data), options: null);
+        using var cts = new CancellationTokenSource();
+        var read = new System.Collections.Generic.List<string>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var account in extractor.ExtractAsync(cts.Token))
+            {
+                read.Add(account.AccountId);
+                cts.Cancel();
+            }
+        });
+
+        Assert.Equal(new[] { "ACCT0001" }, read);
+    }
+
+
+    [Fact]
+    public void Options_accept_the_smallest_valid_values()
+    {
+        var options = new FixedWidthBinaryExtractorOptions { ReportingInterval = 1, MaximumItemCount = 1, SkipItemCount = 0 };
+
+        Assert.Equal(1, options.ReportingInterval);
+        Assert.Equal(1, options.MaximumItemCount);
+        Assert.Equal(0, options.SkipItemCount);
+    }
+
+
+    [Fact]
+    public void Options_reject_out_of_range_values_with_a_message_that_names_the_limit()
+    {
+        Assert.StartsWith("ReportingInterval must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryExtractorOptions { ReportingInterval = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("MaximumItemCount must be 1 or greater.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryExtractorOptions { MaximumItemCount = 0 }).Message, StringComparison.Ordinal);
+        Assert.StartsWith("SkipItemCount cannot be negative.", Assert.Throws<ArgumentOutOfRangeException>(() => new FixedWidthBinaryExtractorOptions { SkipItemCount = -1 }).Message, StringComparison.Ordinal);
     }
 }

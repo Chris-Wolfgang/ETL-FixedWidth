@@ -76,10 +76,11 @@ public sealed class FixedWidthAccessorGeneratorTests
         foreach (var property in FieldProperties())
         {
             var found = GeneratedAccessorRegistry.TryGetSetter(typeof(GeneratedAccessorFixture), property.Name, out var setter);
+            Assert.True(found, $"Expected a generated setter for '{property.Name}'.");
+
             var target = new GeneratedAccessorFixture();
             setter(target, property.GetValue(sample));
 
-            Assert.True(found, $"Expected a generated setter for '{property.Name}'.");
             Assert.Equal(property.GetValue(sample), property.GetValue(target));
         }
     }

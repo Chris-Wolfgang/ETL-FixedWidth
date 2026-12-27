@@ -33,8 +33,13 @@ Usage:
 regressed METHOD (parameters stripped, deduplicated), so a confirm job can
 re-run just the flagged benchmarks on both sides instead of the whole suite.
 
+Benchmarks are matched by FullName. One present on only one side (a benchmark added,
+removed or renamed by the PR) is listed as a warning but does not fail the gate on its
+own; a run that matches NO benchmark at all (empty or partial report, or every name
+changed) fails with exit 3, because a gate that compared nothing has proved nothing.
+
 Exit codes: 0 = no real regression, 1 = at least one benchmark regressed past both
-thresholds, 2 = usage/parse error.
+thresholds, 2 = usage/parse error, 3 = no benchmark could be compared.
 """
 
 import json
@@ -97,6 +102,7 @@ def main(argv):
     regressed_out = argv[5] if len(argv) == 6 else None
 
     regressions = []
+    compared = 0
     print(f"Baseline: {description}")
     print(f"Gate: fail only if ratio >= {ratio_threshold:.2f}x AND abs delta >= {floor_ns:,.0f} ns\n")
     print(f"{'benchmark':<70} {'current':>14} {'baseline':>14} {'ratio':>7} {'delta ns':>14}")
@@ -104,6 +110,7 @@ def main(argv):
         base = baseline.get(name)
         if base is None or base <= 0:
             continue
+        compared += 1
         ratio = cur / base
         delta = cur - base
         flag = ""
@@ -117,6 +124,14 @@ def main(argv):
         print(f"{short:<70} {cur:>14,.0f} {base:>14,.0f} {ratio:>6.2f}x {delta:>14,.0f}{flag}")
     print()
 
+    no_baseline = sorted(name for name in current if baseline.get(name) is None)
+    not_run = sorted(name for name in baseline if name not in current)
+    for name in no_baseline:
+        print(f"::warning::No baseline for {name} (new or renamed benchmark) - not compared.")
+    for name in not_run:
+        print(f"::warning::Baseline benchmark {name} is missing from the current report (removed, renamed or filtered) - not compared.")
+    print(f"Compared {compared} of {len(current)} current benchmark(s) against {len(baseline)} baseline benchmark(s).\n")
+
     if regressed_out is not None:
         globs = sorted({method_glob(name) for name, _, _ in regressions})
         with open(regressed_out, "w", encoding="utf-8") as f:
@@ -126,6 +141,9 @@ def main(argv):
     if regressions:
         print(f"::error::{len(regressions)} benchmark(s) regressed past BOTH the ratio and the absolute floor.")
         return 1
+    if compared == 0:
+        print("::error::No benchmark in the current report matched the baseline - nothing was compared, so the gate cannot pass.")
+        return 3
     print("No benchmark cleared both the ratio and the absolute floor - gate passes.")
     return 0
 

@@ -1,3 +1,1 @@
 #nullable enable
-*REMOVED*override Wolfgang.Etl.FixedWidth.FixedWidthExtractor<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport!>! progress) -> Wolfgang.Etl.Abstractions.IProgressTimer!
-*REMOVED*override Wolfgang.Etl.FixedWidth.FixedWidthLoader<TRecord>.CreateProgressTimer(System.IProgress<Wolfgang.Etl.FixedWidth.FixedWidthReport!>! progress) -> Wolfgang.Etl.Abstractions.IProgressTimer!

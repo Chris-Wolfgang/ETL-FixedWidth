@@ -148,6 +148,28 @@ public class FixedWidthSchemaTests
 
 
     [Fact]
+    public void ToDiagram_renders_the_whole_table_exactly()
+    {
+        var diagram = FixedWidthSchema.For<SkipLayoutRecord>().ToDiagram();
+
+        var expected = string.Join
+        (
+            "\n",
+            "Position  Field           Type    Length  Align  Pad  Format",
+            "--------  --------------  ------  ------  -----  ---  ------",
+            "0-9       FirstName       String  10      Left   ' '",
+            "10-17     [skip]                  8",
+            "18-23     EmployeeNumber  String  6       Left   ' '",
+            string.Empty,
+            "Total width: 24  |  Columns: 3 (2 fields + 1 skip)  |  Delimiter: none"
+        );
+
+        Assert.Equal(expected, diagram);
+    }
+
+
+
+    [Fact]
     public void ToDiagram_shows_alignment_pad_and_format_for_fields()
     {
         var diagram = FixedWidthSchema.For<TypedRecord>().ToDiagram();
