@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.IO;
 using System.Linq;
@@ -18,6 +19,7 @@ namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 /// </summary>
 public sealed class MutantKillsBinaryLayoutTests
 {
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class NoFields
     {
         public int Value { get; set; }
@@ -25,6 +27,7 @@ public sealed class MutantKillsBinaryLayoutTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class DuplicateIndex
     {
         [FixedWidthBinaryField(0, 2, BinaryFieldType.Binary)]
@@ -36,6 +39,7 @@ public sealed class MutantKillsBinaryLayoutTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class DateWithoutFormat
     {
         [FixedWidthBinaryField(0, 8, BinaryFieldType.Text)]
@@ -44,6 +48,7 @@ public sealed class MutantKillsBinaryLayoutTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class GuidAsBinary
     {
         [FixedWidthBinaryField(0, 4, BinaryFieldType.Binary)]
@@ -60,6 +65,7 @@ public sealed class MutantKillsBinaryLayoutTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class BadPacked
     {
         [FixedWidthBinaryField(0, 2, BinaryFieldType.Binary)]
@@ -71,6 +77,7 @@ public sealed class MutantKillsBinaryLayoutTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class ScaledToInt
     {
         [FixedWidthBinaryField(0, 3, BinaryFieldType.PackedDecimal, Scale = 2)]

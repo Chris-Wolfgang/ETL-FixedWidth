@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.IO;
 using System.Text;
@@ -21,6 +22,7 @@ public class MutantKillsParsingAreaTests
 
     // The POCOs used with FieldDescriptor carry no [FixedWidthField], so the source generator
     // registers nothing for them and each test controls the registry entries itself.
+    [ExcludeFromCodeCoverage] // test POCO
     private class GetterSentinelHost
     {
         public string Name { get; set; } = string.Empty;
@@ -28,6 +30,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class SetterSentinelHost
     {
         public string Name { get; set; } = string.Empty;
@@ -35,6 +38,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class InheritedBase
     {
         public string Name { get; set; } = string.Empty;
@@ -54,6 +58,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class PrivateGetterHost
     {
         private string _name = string.Empty;
@@ -79,6 +84,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class NoParameterlessCtorHost
     {
         public NoParameterlessCtorHost(int value)
@@ -93,6 +99,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class OnlySkipRecord
     {
         [FixedWidthSkip(0, 3)]
@@ -101,6 +108,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class NoSetterRecord
     {
         [FixedWidthField(0, 3)]
@@ -109,6 +117,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class DuplicateIndexRecord
     {
         [FixedWidthField(0, 3)]
@@ -130,6 +139,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class IntRecord
     {
         [FixedWidthField(0, 3)]
@@ -138,6 +148,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class WriteOnlyFieldRecord
     {
         private string _code = string.Empty;
@@ -158,6 +169,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class UnmappedRecord
     {
         public string Code { get; set; } = string.Empty;
