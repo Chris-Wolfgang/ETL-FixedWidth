@@ -113,10 +113,7 @@ public sealed class ResumeByteOrderMarkTests
 
         var ex = await Record.ExceptionAsync
         (
-            async () =>
-            {
-                _ = await ExtractAsync(bytes, strict, startByteOffset: 5);
-            }
+            async () => _ = await ExtractAsync(bytes, strict, startByteOffset: 5)
         );
 
         Assert.NotNull(ex);
