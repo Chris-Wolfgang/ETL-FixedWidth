@@ -111,7 +111,7 @@ public class SourceLinkPdbTests
         // 403/429 is GitHub rate-limiting the runner, which is infra noise
         // rather than a SourceLink defect; null means the network was
         // unreachable (see TryGetStatusCodeAsync).
-        var status = await TryGetStatusCodeAsync(probeUrl!);
+        var status = await TryGetStatusCodeAsync(probeUrl);
 
         Assert.False
         (
