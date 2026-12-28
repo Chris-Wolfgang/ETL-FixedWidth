@@ -1379,10 +1379,12 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
 
             // Discard the original reader's buffer and re-read from the checkpoint. No BOM detection
             // mid-file; the byte offset already accounts for the preamble consumed on the first run, and
-            // the text is decoded in the encoding that preamble named.
+            // the text is decoded in the encoding that preamble named. A StreamReader still skips its
+            // encoding's own preamble at its first read even with detection off, which would swallow a
+            // U+FEFF that begins the checkpoint line (#929), so it reads with a preamble-free copy.
             _reader.Dispose();
             _offsetStream.Seek(_startByteOffset, SeekOrigin.Begin);
-            var seekedReader = new StreamReader(_offsetStream, preamble.Encoding, detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
+            var seekedReader = new StreamReader(_offsetStream, WithoutPreamble(preamble.Encoding), detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
             counter = new ByteCountingLineReader(seekedReader, preamble.Encoding, _startByteOffset);
             _resumeReader = counter;
         }
@@ -1493,6 +1495,43 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     // encoding, and otherwise uses the encoding the mark names.
     private static Encoding SameOrDetected(Encoding configured, int codePage, Encoding detected)
         => configured.CodePage == codePage ? configured : detected;
+
+
+
+    /// <summary>
+    /// Returns <paramref name="encoding"/> without a preamble, so a <see cref="StreamReader"/> opened
+    /// mid-stream decodes a leading U+FEFF as text instead of skipping it as a byte-order mark (#929).
+    /// The UTF-8/16/32 encodings are rebuilt without a byte-order mark and keep the original's encoder
+    /// and decoder fallbacks. An encoding with no preamble, or one that is not UTF-8/16/32, is returned
+    /// unchanged.
+    /// </summary>
+    private static Encoding WithoutPreamble(Encoding encoding)
+    {
+        if (encoding.GetPreamble().Length == 0)
+        {
+            return encoding;
+        }
+
+        Encoding? bare = encoding.CodePage switch
+        {
+            Utf8CodePage => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            Utf16LittleEndianCodePage => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
+            Utf16BigEndianCodePage => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
+            Utf32LittleEndianCodePage => new UTF32Encoding(bigEndian: false, byteOrderMark: false),
+            Utf32BigEndianCodePage => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
+            _ => null,
+        };
+
+        if (bare is null)
+        {
+            return encoding;
+        }
+
+        var copy = (Encoding)bare.Clone();
+        copy.EncoderFallback = encoding.EncoderFallback;
+        copy.DecoderFallback = encoding.DecoderFallback;
+        return copy;
+    }
 
 
 
