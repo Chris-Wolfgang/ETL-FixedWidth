@@ -245,7 +245,8 @@ public sealed class FixedWidthOptionsFormatSettingsTests
     [Fact]
     public void The_obsolete_multi_record_properties_read_back_the_options_record_values()
     {
-        Action<FixedWidthError> onError = _ => { };
+        var errors = new List<FixedWidthError>();
+        Action<FixedWidthError> onError = errors.Add;
 
         var options = new FixedWidthMultiRecordExtractorOptions
         {
@@ -294,10 +295,11 @@ public sealed class FixedWidthOptionsFormatSettingsTests
     [Fact]
     public void A_null_field_delimiter_or_on_error_set_on_the_obsolete_property_wins_over_the_options_record()
     {
+        var errors = new List<FixedWidthError>();
         var options = new FixedWidthMultiRecordExtractorOptions
         {
             FieldDelimiter = "|",
-            OnError = _ => { },
+            OnError = errors.Add,
         };
 
         using var extractor = new FixedWidthMultiRecordExtractor(new StringReader(string.Empty), options)
