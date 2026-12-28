@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Metrics;
@@ -19,6 +20,7 @@ namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 /// </summary>
 public sealed class MutantKillsFixedWidthLoaderTests
 {
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed record OtherRecord
     {
         [FixedWidthField(0, 3)]
@@ -180,7 +182,6 @@ public sealed class MutantKillsFixedWidthLoaderTests
             await Task.Yield();
             yield return Person();
             cts.Cancel();
-            yield return Person();
             yield return Person();
         }
 
