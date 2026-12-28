@@ -13,6 +13,11 @@ using Xunit;
 using Wolfgang.Etl.TestKit;
 using Wolfgang.Etl.TestKit.Xunit;
 
+// Several tests here configure the stage through the init properties that #914 marked [Obsolete]
+// in favour of the options records. They keep covering that path until the removal wave (#373)
+// deletes it; the options-record path has its own tests in FixedWidthOptionsFormatSettingsTests.
+#pragma warning disable CS0618 // Type or member is obsolete
+
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 
 /// <summary>
