@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using Wolfgang.Etl.Abstractions;
+using Wolfgang.Etl.FixedWidth.Enums;
 
 namespace Wolfgang.Etl.FixedWidth;
 
@@ -92,6 +93,85 @@ public sealed record FixedWidthMultiRecordExtractorOptions
             field = value;
         }
     }
+
+
+
+    /// <summary>
+    /// What to do with a data line that matches no <c>When</c> rule and for which no
+    /// <c>Otherwise</c> fallback was registered. Defaults to <see cref="UnmatchedLineHandling.ThrowException"/>.
+    /// </summary>
+    public UnmatchedLineHandling UnmatchedLineHandling { get; init; } = UnmatchedLineHandling.ThrowException;
+
+
+
+    /// <summary>
+    /// What to do when a matched line cannot be parsed into its record type — too short, or a field
+    /// value that will not convert. Defaults to <see cref="MalformedLineHandling.ThrowException"/>;
+    /// <see cref="MalformedLineHandling.Skip"/> drops the line and continues.
+    /// <see cref="MalformedLineHandling.ReturnDefault"/> is not supported by the multi-record
+    /// extractor (the substitute type would be ambiguous) and makes extraction throw
+    /// <see cref="InvalidOperationException"/>.
+    /// </summary>
+    public MalformedLineHandling MalformedLineHandling { get; init; } = MalformedLineHandling.ThrowException;
+
+
+
+    /// <summary>
+    /// When <see langword="true"/> (the default), zero-length lines are skipped before any predicate
+    /// runs, so discriminators may index the line without guarding against empty input. When
+    /// <see langword="false"/>, a blank line is treated as an unmatched line.
+    /// </summary>
+    public bool SkipBlankLines { get; init; } = true;
+
+
+
+    /// <summary>
+    /// The number of header lines skipped at the start of the input before routing begins.
+    /// Defaults to <c>0</c>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int HeaderLineCount
+    {
+        get;
+        init
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "HeaderLineCount cannot be negative.");
+            }
+
+            field = value;
+        }
+    }
+
+
+
+    /// <summary>
+    /// The delimiter present between columns in the source, or <see langword="null"/> (the default)
+    /// for pure fixed-width input. Applies to every registered record type.
+    /// </summary>
+    public string? FieldDelimiter { get; init; }
+
+
+
+    /// <summary>
+    /// The value parser applied to every field of every record type. Defaults to
+    /// <see cref="FixedWidthConverter.DefaultParser"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public FixedWidthValueParser ValueParser
+    {
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = FixedWidthConverter.DefaultParser;
+
+
+
+    /// <summary>
+    /// An optional dead-letter sink invoked once for each line that fails to parse. Defaults to
+    /// <see langword="null"/>.
+    /// </summary>
+    public Action<FixedWidthError>? OnError { get; init; }
 
 
 
