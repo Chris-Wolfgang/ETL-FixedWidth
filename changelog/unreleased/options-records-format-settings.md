@@ -1,0 +1,3 @@
+type: feature
+
+`FixedWidthMultiRecordExtractorOptions` now carries `UnmatchedLineHandling`, `MalformedLineHandling`, `SkipBlankLines`, `HeaderLineCount`, `FieldDelimiter`, `ValueParser` and `OnError`. `FixedWidthDataReaderOptions` now carries `HeaderLineCount`, `SkipItemCount`, `MaximumItemCount`, `BlankLineHandling`, `MalformedLineHandling` and `FieldDelimiter`, and a new `FixedWidthDataReader(TextReader, FixedWidthDataReaderOptions?, ILogger?)` constructor takes them. The records reject a negative count or a null parser as soon as the value is set. The matching `init` properties on the two stages are now `[Obsolete]` and still work: a value set through one wins over the options record.
