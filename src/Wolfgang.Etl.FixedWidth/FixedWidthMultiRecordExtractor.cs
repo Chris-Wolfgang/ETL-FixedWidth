@@ -75,6 +75,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     // Null when the caller supplied no options - the signal to fall back to the
     // [Obsolete] Encoding property.
     private readonly Encoding? _optionsEncoding;
+    private readonly FixedWidthMultiRecordExtractorOptions _options;
     private readonly ILogger _logger;
     private TextReader? _reader;         // supplied directly (TextReader) or created from _stream at enumeration
     private readonly List<Rule> _rules = new();
@@ -215,6 +216,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         // retains ownership. A caller-supplied TextReader leaves this false.
         _ownsReader = stream is not null;
         _optionsEncoding = options?.Encoding;
+        _options = options ?? new FixedWidthMultiRecordExtractorOptions();
         _logger = logger ?? (ILogger)NullLogger.Instance;
     }
 
@@ -325,81 +327,176 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
 
 
 
+    // The settings below moved to FixedWidthMultiRecordExtractorOptions (#914, ADR-0009). Each
+    // obsolete property keeps a nullable "set by the caller" slot: a value assigned through the
+    // property wins, otherwise the options record's value (or its default) applies. Property-wins
+    // keeps existing code that passes options for Encoding AND sets, say, HeaderLineCount through
+    // an object initializer working unchanged; options-wins would silently reset that header count
+    // to the record's default. Reads go through the Effective* members, never the properties.
+    private UnmatchedLineHandling? _unmatchedLineHandling;
+    private MalformedLineHandling? _malformedLineHandling;
+    private bool? _skipBlankLines;
+    private int? _headerLineCount;
+    private bool _fieldDelimiterSet;
+    private string? _fieldDelimiter;
+    private FixedWidthValueParser? _valueParser;
+    private bool _onErrorSet;
+    private Action<FixedWidthError>? _onError;
+
+
+
+    private UnmatchedLineHandling EffectiveUnmatchedLineHandling => _unmatchedLineHandling ?? _options.UnmatchedLineHandling;
+
+    private MalformedLineHandling EffectiveMalformedLineHandling => _malformedLineHandling ?? _options.MalformedLineHandling;
+
+    private bool EffectiveSkipBlankLines => _skipBlankLines ?? _options.SkipBlankLines;
+
+    private int EffectiveHeaderLineCount => _headerLineCount ?? _options.HeaderLineCount;
+
+    private string? EffectiveFieldDelimiter => _fieldDelimiterSet ? _fieldDelimiter : _options.FieldDelimiter;
+
+    private FixedWidthValueParser EffectiveValueParser => _valueParser ?? _options.ValueParser;
+
+    private Action<FixedWidthError>? EffectiveOnError => _onErrorSet ? _onError : _options.OnError;
+
+
+
     /// <summary>
     /// What to do with a data line that matches no <see cref="When"/> rule and for which no
-    /// <see cref="Otherwise"/> fallback was registered. Defaults to
-    /// <see cref="UnmatchedLineHandling.ThrowException"/>.
+    /// <see cref="Otherwise"/> fallback was registered. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.UnmatchedLineHandling"/>.
     /// </summary>
-    public UnmatchedLineHandling UnmatchedLineHandling { get; init; } = UnmatchedLineHandling.ThrowException;
-
-
-
-    /// <summary>
-    /// What to do when a matched line cannot be parsed into its record type — too short, or a
-    /// field value that will not convert. Defaults to
-    /// <see cref="MalformedLineHandling.ThrowException"/>; <see cref="MalformedLineHandling.Skip"/>
-    /// drops the line and continues. <see cref="MalformedLineHandling.ReturnDefault"/> is not
-    /// supported here (the substitute type would be ambiguous) and throws
-    /// <see cref="InvalidOperationException"/> if set.
-    /// </summary>
-    public MalformedLineHandling MalformedLineHandling { get; init; } = MalformedLineHandling.ThrowException;
-
-
-
-    /// <summary>
-    /// When <see langword="true"/> (the default), zero-length lines are skipped before any
-    /// predicate runs, so discriminators may index the line without guarding against empty
-    /// input. When <see langword="false"/>, a blank line is treated as an unmatched line.
-    /// </summary>
-    public bool SkipBlankLines { get; init; } = true;
-
-
-
-    /// <summary>
-    /// The number of header lines to skip at the start of the file before routing begins.
-    /// Defaults to 0. Use this only for banner lines that precede the record body; a leading
-    /// <c>H</c> record that you want to capture should be registered with <see cref="When"/>
-    /// instead.
-    /// </summary>
-    public int HeaderLineCount { get; init; }
-
-
-
-    /// <summary>
-    /// Convenience wrapper over <see cref="HeaderLineCount"/> — <see langword="true"/> maps to 1,
-    /// <see langword="false"/> to 0.
-    /// </summary>
-    public bool HasHeader
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set UnmatchedLineHandling on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public UnmatchedLineHandling UnmatchedLineHandling
     {
-        get => HeaderLineCount > 0;
-        init => HeaderLineCount = value ? 1 : 0;
+        get => EffectiveUnmatchedLineHandling;
+        init => _unmatchedLineHandling = value;
     }
 
 
 
     /// <summary>
-    /// An optional delimiter present between columns in the source file, or <see langword="null"/>
-    /// (the default) for pure fixed-width input. Applies to every registered record type.
+    /// What to do when a matched line cannot be parsed into its record type. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.MalformedLineHandling"/>.
     /// </summary>
-    public string? FieldDelimiter { get; init; }
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// <see cref="MalformedLineHandling.ReturnDefault"/> is not supported and makes extraction throw
+    /// <see cref="InvalidOperationException"/>.
+    /// </remarks>
+    [Obsolete("Set MalformedLineHandling on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public MalformedLineHandling MalformedLineHandling
+    {
+        get => EffectiveMalformedLineHandling;
+        init => _malformedLineHandling = value;
+    }
 
 
 
     /// <summary>
-    /// The value parser applied to every field of every record type. Defaults to
-    /// <see cref="FixedWidthConverter.DefaultParser"/>.
+    /// Whether zero-length lines are skipped before any predicate runs. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.SkipBlankLines"/>.
     /// </summary>
-    public FixedWidthValueParser ValueParser { get; init; } = FixedWidthConverter.DefaultParser;
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set SkipBlankLines on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public bool SkipBlankLines
+    {
+        get => EffectiveSkipBlankLines;
+        init => _skipBlankLines = value;
+    }
 
 
 
     /// <summary>
-    /// An optional dead-letter sink invoked once for each line that fails to parse (#29). With
-    /// <see cref="MalformedLineHandling.Skip"/> the line is reported and dropped; with the default
-    /// <see cref="MalformedLineHandling.ThrowException"/> it is reported before the exception is
-    /// re-thrown.
+    /// The number of header lines to skip at the start of the file before routing begins.
+    /// Superseded by <see cref="FixedWidthMultiRecordExtractorOptions.HeaderLineCount"/>.
     /// </summary>
-    public Action<FixedWidthError>? OnError { get; init; }
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set HeaderLineCount on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public int HeaderLineCount
+    {
+        get => EffectiveHeaderLineCount;
+        init => _headerLineCount = value;
+    }
+
+
+
+    /// <summary>
+    /// Convenience wrapper over the header line count — <see langword="true"/> maps to 1,
+    /// <see langword="false"/> to 0. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.HeaderLineCount"/>.
+    /// </summary>
+    [Obsolete("Set HeaderLineCount on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public bool HasHeader
+    {
+        get => EffectiveHeaderLineCount > 0;
+        init => _headerLineCount = value ? 1 : 0;
+    }
+
+
+
+    /// <summary>
+    /// The delimiter present between columns in the source file, or <see langword="null"/> for pure
+    /// fixed-width input. Superseded by <see cref="FixedWidthMultiRecordExtractorOptions.FieldDelimiter"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here, <see langword="null"/> included,
+    /// wins over the options record.
+    /// </remarks>
+    [Obsolete("Set FieldDelimiter on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public string? FieldDelimiter
+    {
+        get => EffectiveFieldDelimiter;
+        init
+        {
+            _fieldDelimiter = value;
+            _fieldDelimiterSet = true;
+        }
+    }
+
+
+
+    /// <summary>
+    /// The value parser applied to every field of every record type. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.ValueParser"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set ValueParser on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public FixedWidthValueParser ValueParser
+    {
+        get => EffectiveValueParser;
+        init => _valueParser = value;
+    }
+
+
+
+    /// <summary>
+    /// An optional dead-letter sink invoked once for each line that fails to parse. Superseded by
+    /// <see cref="FixedWidthMultiRecordExtractorOptions.OnError"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here, <see langword="null"/> included,
+    /// wins over the options record.
+    /// </remarks>
+    [Obsolete("Set OnError on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public Action<FixedWidthError>? OnError
+    {
+        get => EffectiveOnError;
+        init
+        {
+            _onError = value;
+            _onErrorSet = true;
+        }
+    }
 
 
 
@@ -482,11 +579,11 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
             );
         }
 
-        if (MalformedLineHandling == MalformedLineHandling.ReturnDefault)
+        if (EffectiveMalformedLineHandling == MalformedLineHandling.ReturnDefault)
         {
             throw new InvalidOperationException
             (
-                $"{nameof(MalformedLineHandling)}.{nameof(MalformedLineHandling.ReturnDefault)} is not " +
+                $"{nameof(Enums.MalformedLineHandling)}.{nameof(MalformedLineHandling.ReturnDefault)} is not " +
                 $"supported by {nameof(FixedWidthMultiRecordExtractor)} — the substitute record type is ambiguous."
             );
         }
@@ -512,13 +609,13 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
 
             Interlocked.Increment(ref _currentLineNumber);
 
-            if (_currentLineNumber <= HeaderLineCount)
+            if (_currentLineNumber <= EffectiveHeaderLineCount)
             {
                 IncrementFilteredLineCount();
                 continue;
             }
 
-            if (SkipBlankLines && line.Length == 0)
+            if (EffectiveSkipBlankLines && line.Length == 0)
             {
                 IncrementFilteredLineCount();
                 continue;
@@ -527,7 +624,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
             var rule = MatchRule(line);
             if (rule == null)
             {
-                if (UnmatchedLineHandling == UnmatchedLineHandling.Skip)
+                if (EffectiveUnmatchedLineHandling == UnmatchedLineHandling.Skip)
                 {
                     IncrementFilteredLineCount();
                     continue;
@@ -579,8 +676,8 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
                 "HeaderLineCount={HeaderLineCount}, UnmatchedLineHandling={UnmatchedLineHandling}",
                 _rules.Count,
                 _fallback?.RecordType.Name ?? "(none)",
-                HeaderLineCount,
-                UnmatchedLineHandling
+                EffectiveHeaderLineCount,
+                EffectiveUnmatchedLineHandling
             );
         }
     }
@@ -645,8 +742,8 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
                 line,
                 _currentLineNumber,
                 rule.Map,
-                FieldDelimiter,
-                ValueParser
+                EffectiveFieldDelimiter,
+                EffectiveValueParser
             );
             return true;
         }
@@ -683,11 +780,11 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (context != null)
         {
-            OnError?.Invoke(new FixedWidthError(context.ItemNumber, context.RawContent?.Invoke(), context.Exception));
+            EffectiveOnError?.Invoke(new FixedWidthError(context.ItemNumber, context.RawContent?.Invoke(), context.Exception));
         }
 
         // ThrowException (the default) defers to the Abstractions-level ErrorPolicy, whose default aborts.
-        return MalformedLineHandling == MalformedLineHandling.Skip
+        return EffectiveMalformedLineHandling == MalformedLineHandling.Skip
             ? ItemErrorAction.Skip
             : base.OnItemError(context!);
     }
