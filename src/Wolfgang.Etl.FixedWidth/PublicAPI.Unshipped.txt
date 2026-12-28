@@ -1,1 +1,28 @@
 #nullable enable
+Wolfgang.Etl.FixedWidth.FixedWidthDataReader<TRecord>.FixedWidthDataReader(System.IO.TextReader! reader, Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions? options, Microsoft.Extensions.Logging.ILogger<Wolfgang.Etl.FixedWidth.FixedWidthDataReader<TRecord>!>? logger = null) -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.BlankLineHandling.get -> Wolfgang.Etl.FixedWidth.Enums.BlankLineHandling
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.BlankLineHandling.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.FieldDelimiter.get -> string?
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.FieldDelimiter.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.HeaderLineCount.get -> int
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.HeaderLineCount.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.MalformedLineHandling.get -> Wolfgang.Etl.FixedWidth.Enums.MalformedLineHandling
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.MalformedLineHandling.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.MaximumItemCount.get -> long
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.MaximumItemCount.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.SkipItemCount.get -> long
+Wolfgang.Etl.FixedWidth.FixedWidthDataReaderOptions.SkipItemCount.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.FieldDelimiter.get -> string?
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.FieldDelimiter.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.HeaderLineCount.get -> int
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.HeaderLineCount.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.MalformedLineHandling.get -> Wolfgang.Etl.FixedWidth.Enums.MalformedLineHandling
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.MalformedLineHandling.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.OnError.get -> System.Action<Wolfgang.Etl.FixedWidth.FixedWidthError!>?
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.OnError.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.SkipBlankLines.get -> bool
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.SkipBlankLines.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.UnmatchedLineHandling.get -> Wolfgang.Etl.FixedWidth.Enums.UnmatchedLineHandling
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.UnmatchedLineHandling.init -> void
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.ValueParser.get -> Wolfgang.Etl.FixedWidth.FixedWidthValueParser!
+Wolfgang.Etl.FixedWidth.FixedWidthMultiRecordExtractorOptions.ValueParser.init -> void
