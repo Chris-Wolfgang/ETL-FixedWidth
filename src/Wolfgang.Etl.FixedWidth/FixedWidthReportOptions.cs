@@ -45,7 +45,9 @@ public sealed record FixedWidthReportOptions
 
 
     /// <summary>
-    /// Gets the 1-based physical line number currently being processed. Defaults to <c>0</c>.
+    /// Gets the 1-based physical line number currently being processed, for a text stage. A binary
+    /// stage passes a record position and the transformer an item count; see
+    /// <see cref="FixedWidthReport.CurrentLineNumber"/>. Defaults to <c>0</c>.
     /// </summary>
     public long CurrentLineNumber { get; init; }
 }
