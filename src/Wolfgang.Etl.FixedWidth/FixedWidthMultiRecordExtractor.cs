@@ -453,7 +453,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     [Obsolete("Set FieldDelimiter on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public string? FieldDelimiter
     {
-        get => EffectiveFieldDelimiter;
+        get => _fieldDelimiterSet ? _fieldDelimiter : _options.FieldDelimiter;
         init
         {
             _fieldDelimiter = value;
@@ -473,7 +473,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     [Obsolete("Set ValueParser on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public FixedWidthValueParser ValueParser
     {
-        get => EffectiveValueParser;
+        get => _valueParser ?? _options.ValueParser;
         init => _valueParser = value;
     }
 
@@ -490,7 +490,7 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     [Obsolete("Set OnError on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public Action<FixedWidthError>? OnError
     {
-        get => EffectiveOnError;
+        get => _onErrorSet ? _onError : _options.OnError;
         init
         {
             _onError = value;
