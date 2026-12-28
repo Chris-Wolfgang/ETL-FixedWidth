@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -599,6 +600,7 @@ public sealed class MutantKillsFixedWidthExtractorTests
     // ------------------------------------------------------------------
 
     /// <summary>A read-only stream that reports <see cref="Stream.CanSeek"/> as false.</summary>
+    [ExcludeFromCodeCoverage] // test double: members the tests must never reach
     private sealed class NonSeekableStream : Stream
     {
         private readonly MemoryStream _inner;
