@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.ComponentModel;
 using System.Globalization;
@@ -55,6 +56,7 @@ public class MutantKillsConverterAndBuilderAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class PlainRecord
     {
         public string Code { get; set; } = string.Empty;
@@ -80,6 +82,7 @@ public class MutantKillsConverterAndBuilderAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     public class DestinationWithoutParameterlessCtor
     {
         public DestinationWithoutParameterlessCtor(string name)

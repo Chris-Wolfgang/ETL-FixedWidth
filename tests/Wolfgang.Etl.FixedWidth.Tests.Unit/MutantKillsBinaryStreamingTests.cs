@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,11 +50,8 @@ public sealed class MutantKillsBinaryStreamingTests
             async () => await extractor.ExtractAsync(cts.Token).ToListAsync()
         );
 
-        Assert.DoesNotContain
-        (
-            logger.Entries,
-            e => e.Message.Contains("Binary extraction started", StringComparison.Ordinal)
-        );
+        // Nothing at all is logged, so the start message cannot have been.
+        Assert.Empty(logger.Entries);
     }
 
 
@@ -135,11 +133,8 @@ public sealed class MutantKillsBinaryStreamingTests
             async () => await loader.LoadAsync(Array.Empty<Pair>().ToAsyncEnumerable(), cts.Token)
         );
 
-        Assert.DoesNotContain
-        (
-            logger.Entries,
-            e => e.Message.Contains("Binary load started", StringComparison.Ordinal)
-        );
+        // Nothing at all is logged, so the start message cannot have been.
+        Assert.Empty(logger.Entries);
     }
 
 
@@ -369,6 +364,7 @@ public sealed class MutantKillsBinaryStreamingTests
 
 
 
+    [ExcludeFromCodeCoverage] // test double: members the tests must never reach
     private sealed class CountingSynchronizationContext : SynchronizationContext
     {
         private int _posts;
@@ -390,6 +386,7 @@ public sealed class MutantKillsBinaryStreamingTests
 
     // A MemoryStream whose async operations ignore the cancellation token (so only the stage's own
     // checks can observe cancellation), can complete asynchronously, and rejects zero-byte reads.
+    [ExcludeFromCodeCoverage] // test double: members the tests must never reach
     private sealed class ControlledStream : MemoryStream
     {
         public ControlledStream()
