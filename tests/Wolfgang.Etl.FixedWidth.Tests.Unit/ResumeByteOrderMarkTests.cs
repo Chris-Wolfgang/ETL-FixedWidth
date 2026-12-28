@@ -111,7 +111,13 @@ public sealed class ResumeByteOrderMarkTests
             .Concat(Encoding.ASCII.GetBytes("BBB\n"))
             .ToArray();
 
-        var ex = await Record.ExceptionAsync(() => ExtractAsync(bytes, strict, startByteOffset: 5));
+        var ex = await Record.ExceptionAsync
+        (
+            async () =>
+            {
+                _ = await ExtractAsync(bytes, strict, startByteOffset: 5);
+            }
+        );
 
         Assert.NotNull(ex);
         Assert.True
