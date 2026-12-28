@@ -351,7 +351,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
     [Obsolete("Set FieldDelimiter on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public string? FieldDelimiter
     {
-        get => EffectiveFieldDelimiter;
+        get => _fieldDelimiterSet ? _fieldDelimiter : _options.FieldDelimiter;
         init
         {
             _fieldDelimiter = value;
