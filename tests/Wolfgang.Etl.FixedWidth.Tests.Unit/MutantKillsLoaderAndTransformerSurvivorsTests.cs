@@ -123,7 +123,7 @@ public sealed class MutantKillsLoaderAndTransformerSurvivorsTests
 
 
 
-#if NET8_0_OR_GREATER
+#if NET6_0_OR_GREATER // matches the loader: chunked WriteAsync(ReadOnlyMemory<char>) from NET6
         public override Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
         {
             Write(buffer.Span);
