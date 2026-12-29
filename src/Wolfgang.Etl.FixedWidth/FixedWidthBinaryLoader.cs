@@ -122,18 +122,14 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
     // Keep the descriptive `cancellationToken` name at the override site; the base
     // class shortens it to `token` but the longer form is the fleet-wide convention
     // in this repo.
+    // CA1062: no null check on the worker's source. The class is sealed, so only the base class calls this
+    // worker, and its public entry point has already rejected a null source.
+#pragma warning disable CA1062
 #pragma warning disable S927 // Parameter names should match base declaration
     protected override async Task LoadWorkerAsync(IAsyncEnumerable<TRecord> items, CancellationToken cancellationToken)
 #pragma warning restore S927
     {
         cancellationToken.ThrowIfCancellationRequested();
-
-        if (items == null)
-        {
-            // LoaderBase.LoadAsync already rejects null; this guard documents the contract for the
-            // pull gate below.
-            throw new ArgumentNullException(nameof(items));
-        }
 
         if (_logger.IsEnabled(LogLevel.Information))
         {
@@ -182,6 +178,7 @@ public sealed class FixedWidthBinaryLoader<[DynamicallyAccessedMembers(TrimmedMe
 
         await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
+#pragma warning restore CA1062
 
 
 
