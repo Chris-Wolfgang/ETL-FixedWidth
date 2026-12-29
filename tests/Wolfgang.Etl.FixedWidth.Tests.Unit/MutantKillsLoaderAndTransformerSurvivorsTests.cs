@@ -497,7 +497,12 @@ public sealed class MutantKillsLoaderAndTransformerSurvivorsTests
 
         var posts = await PostsWhileRunningAsync
         (
-            () => moving = enumerator.MoveNextAsync().AsTask(),
+            () =>
+            {
+                // Keep the Task<bool> so its result is read below; the helper only needs it as a Task.
+                moving = enumerator.MoveNextAsync().AsTask();
+                return moving;
+            },
             source.Release
         );
         var moved = await moving;
