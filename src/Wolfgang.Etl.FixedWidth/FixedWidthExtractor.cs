@@ -81,7 +81,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     private readonly Encoding? _offsetEncoding;
     private long _currentByteOffset;
     private long _startByteOffset;
-    private IDisposable? _resumeReader;   // the StreamReader re-created after a resume seek, disposed with this instance
+    private IDisposable? _countingReader;   // the byte-counting reader used when offsets are tracked, disposed with this instance
 
 
 
@@ -813,8 +813,9 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     {
         if (disposing)
         {
-            // A resume seek created a second reader; dispose it as well as the original.
-            _resumeReader?.Dispose();
+            // Byte-offset tracking reads through a counting reader (over a second reader after a
+            // resume seek); dispose it as well as the original.
+            _countingReader?.Dispose();
 
             if (_ownsReader)
             {
@@ -1362,15 +1363,15 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
                 throw new InvalidOperationException("StartByteOffset requires a seekable stream.");
             }
 
-            // Re-read from the checkpoint with a new reader; the original stays unused until the
-            // extractor disposes it. No BOM detection mid-file; the byte offset already accounts for the preamble consumed on the first run, and
-            // the text is decoded in the encoding that preamble named. A StreamReader still skips its
-            // encoding's own preamble at its first read even with detection off, which would swallow a
-            // U+FEFF that begins the checkpoint line (#929), so it reads with a preamble-free copy.
+            // Re-read from the checkpoint with a new reader; the original stays unused until the extractor
+            // disposes it. No BOM detection mid-file; the byte offset already accounts for the preamble
+            // consumed on the first run, and the text is decoded in the encoding that preamble named. A
+            // StreamReader still skips its encoding's own preamble at its first read even with detection off,
+            // which would swallow a U+FEFF that begins the checkpoint line (#929), so it reads with a
+            // preamble-free copy.
             _offsetStream.Seek(_startByteOffset, SeekOrigin.Begin);
             var seekedReader = new StreamReader(_offsetStream, WithoutPreamble(preamble.Encoding), detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
             counter = new ByteCountingLineReader(seekedReader, preamble.Encoding, _startByteOffset);
-            _resumeReader = counter;
         }
         else
         {
@@ -1379,6 +1380,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
             counter = new ByteCountingLineReader(_reader, preamble.Encoding, preamble.TextStart);
         }
 
+        _countingReader = counter;
         Interlocked.Exchange(ref _currentByteOffset, counter.BytesConsumed);
         return counter;
     }
