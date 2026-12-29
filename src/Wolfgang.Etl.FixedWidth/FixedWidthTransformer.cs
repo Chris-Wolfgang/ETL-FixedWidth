@@ -144,23 +144,18 @@ public sealed class FixedWidthTransformer
 
     /// <inheritdoc/>
     // S927: the override keeps the descriptive parameter names (source, cancellationToken) that are the
-    // convention in this repo although the base class uses shorter ones. S4456: the argument check sits
-    // inside the async iterator, so like the rest of the iterator body it runs on the first
-    // MoveNextAsync, not at the call site. That is accepted: this protected worker is only called by the
-    // base class, and the throw still happens before any item is produced.
-#pragma warning disable S927, S4456
+    // convention in this repo although the base class uses shorter ones.
+    // CA1062: no null check on the worker's source. The class is sealed, so only the base class calls this
+    // worker, and its public entry point has already rejected a null source.
+#pragma warning disable CA1062
+#pragma warning disable S927
     protected override async IAsyncEnumerable<TDestination> TransformWorkerAsync
     (
         IAsyncEnumerable<TSource> source,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
-#pragma warning restore S927, S4456
+#pragma warning restore S927
     {
-        if (source == null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-
         // Honor an already-cancelled token before consuming the source, so a pre-cancelled transform
         // reads nothing (TestKit TransformerBase cancellation contract).
         cancellationToken.ThrowIfCancellationRequested();
@@ -197,6 +192,7 @@ public sealed class FixedWidthTransformer
 
         LogTransformationCompleted();
     }
+#pragma warning restore CA1062
 
 
 
