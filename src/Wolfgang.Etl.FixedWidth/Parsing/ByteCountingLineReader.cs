@@ -29,6 +29,7 @@ internal sealed class ByteCountingLineReader : TextReader
     private int _bufferPosition;
     private int _bufferLength;
     private long _bytesConsumed;
+    private bool _disposed;
 
 
 
@@ -72,6 +73,9 @@ internal sealed class ByteCountingLineReader : TextReader
 
     private bool FillBuffer()
     {
+        // Every read goes through here before it touches the inner reader, but a read served from
+        // the buffer does not, so the public read methods also check.
+        ThrowIfDisposed();
         _bufferLength = _inner.Read(_buffer, 0, _buffer.Length);
         _bufferPosition = 0;
         return _bufferLength > 0;
@@ -84,6 +88,7 @@ internal sealed class ByteCountingLineReader : TextReader
     public override string? ReadLine()
 #pragma warning restore MA0051
     {
+        ThrowIfDisposed();
         StringBuilder? line = null;
 
         while (true)
@@ -155,6 +160,7 @@ internal sealed class ByteCountingLineReader : TextReader
     /// <inheritdoc/>
     public override int Peek()
     {
+        ThrowIfDisposed();
         if (_bufferPosition >= _bufferLength && !FillBuffer())
         {
             return -1;
@@ -168,6 +174,7 @@ internal sealed class ByteCountingLineReader : TextReader
     /// <inheritdoc/>
     public override int Read()
     {
+        ThrowIfDisposed();
         if (_bufferPosition >= _bufferLength && !FillBuffer())
         {
             return -1;
@@ -190,6 +197,19 @@ internal sealed class ByteCountingLineReader : TextReader
             _inner.Dispose();
         }
 
+        // A disposed reader fails its next read, like StreamReader does, rather than serving
+        // the lines still in its buffer.
+        _disposed = true;
         base.Dispose(disposing);
+    }
+
+
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(nameof(ByteCountingLineReader));
+        }
     }
 }
