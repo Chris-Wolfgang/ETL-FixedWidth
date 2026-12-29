@@ -166,6 +166,20 @@ public sealed class ByteCountingLineReaderTests
 
 
     [Fact]
+    public void Every_read_after_Dispose_throws_even_with_lines_still_buffered()
+    {
+        var reader = new ByteCountingLineReader(new StringReader("AB\nCD\n"), Encoding.ASCII);
+        Assert.Equal("AB", reader.ReadLine());   // "CD\n" is now in the buffer
+
+        reader.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => reader.ReadLine());
+        Assert.Throws<ObjectDisposedException>(() => reader.Peek());
+        Assert.Throws<ObjectDisposedException>(() => reader.Read());
+    }
+
+
+    [Fact]
     public void Initial_offset_is_added_to_every_reported_offset()
     {
         using var reader = new ByteCountingLineReader(new StringReader("AB\nCD\n"), Encoding.ASCII, initialByteOffset: 100);

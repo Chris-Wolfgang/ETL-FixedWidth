@@ -32,6 +32,25 @@ public sealed class FixedWidthExtractorCheckpointTests
     private static byte[] Ascii(string s) => Encoding.ASCII.GetBytes(s);
 
 
+    [Theory]
+    [InlineData(0)]   // fresh run: the counting reader wraps the extractor's own reader
+    [InlineData(9)]   // resume: the counting reader wraps a second reader opened at the checkpoint
+    public async Task Disposing_a_byte_offset_tracking_extractor_mid_run_makes_the_next_read_fail(long startByteOffset)
+    {
+        var extractor = new FixedWidthExtractor<Rec>
+        (
+            new MemoryStream(Ascii(ThreeRecords)),
+            new FixedWidthExtractorStreamOptions<Rec> { TrackByteOffset = true, StartByteOffset = startByteOffset, Encoding = Encoding.ASCII }
+        );
+        var records = extractor.ExtractAsync(CancellationToken.None).GetAsyncEnumerator();
+        Assert.True(await records.MoveNextAsync());
+
+        extractor.Dispose();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => records.MoveNextAsync().AsTask());
+    }
+
+
     [Fact]
     public async Task CurrentByteOffset_advances_one_line_at_a_time()
     {
