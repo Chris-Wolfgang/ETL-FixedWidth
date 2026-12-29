@@ -39,6 +39,24 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
     private IEtlPipeline<T>? _pipeline;
 
 
+
+    /// <summary>
+    /// Creates the extractor for a reader source. Defaults to the <see cref="TextReader"/> constructor;
+    /// tests replace it to make construction fail and check that the builder releases the file it opened.
+    /// </summary>
+    internal Func<TextReader, FixedWidthExtractorOptions<T>, FixedWidthExtractor<T>> CreateFromReader { get; set; }
+        = (reader, options) => new FixedWidthExtractor<T>(reader, options);
+
+
+
+    /// <summary>
+    /// Creates the extractor for a stream source. Defaults to the <see cref="Stream"/> constructor;
+    /// tests replace it to make construction fail and check that the builder releases the file it opened.
+    /// </summary>
+    internal Func<Stream, FixedWidthExtractorStreamOptions<T>, FixedWidthExtractor<T>> CreateFromStream { get; set; }
+        = (stream, options) => new FixedWidthExtractor<T>(stream, options);
+
+
     private FixedWidthExtractorBuilder
     (
         string? path,
@@ -55,7 +73,7 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
 
 
 
-    internal static IFixedWidthExtractorBuilder<T> FromPath(string path)
+    internal static FixedWidthExtractorBuilder<T> FromPath(string path)
         => new FixedWidthExtractorBuilder<T>(path, stream: null, reader: null, existing: null);
 
 
@@ -290,14 +308,14 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
         else if (_reader is not null)
         {
             // Caller owns the reader; the extractor's Dispose is a no-op. Dispose nothing.
-            extractor = new FixedWidthExtractor<T>(_reader, _options);
+            extractor = CreateFromReader(_reader, _options);
             ownedResources = Array.Empty<object?>();
         }
         else if (_stream is not null)
         {
             // The extractor wraps the caller's stream with leaveOpen:true, so dispose only the
             // extractor (to release its internal reader); the caller retains the stream.
-            extractor = new FixedWidthExtractor<T>(_stream, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
+            extractor = CreateFromStream(_stream, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
             ownedResources = new object?[] { extractor };
         }
         else if (_options.TrackByteOffset || _options.StartByteOffset > 0)
@@ -308,10 +326,11 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
             var file = new FileStream(_path!, FileMode.Open, FileAccess.Read, FileShare.Read, PathBufferSize);
             try
             {
-                extractor = new FixedWidthExtractor<T>(file, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
+                extractor = CreateFromStream(file, new FixedWidthExtractorStreamOptions<T>(_options, _encoding));
             }
             catch
             {
+                // The extractor could not be created: release the file the builder just opened.
                 file.Dispose();
                 throw;
             }
@@ -323,11 +342,11 @@ internal sealed class FixedWidthExtractorBuilder<[DynamicallyAccessedMembers(Tri
             var reader = new StreamReader(_path!, _encoding, detectEncodingFromByteOrderMarks: true, bufferSize: PathBufferSize);
             try
             {
-                extractor = new FixedWidthExtractor<T>(reader, _options);
+                extractor = CreateFromReader(reader, _options);
             }
             catch
             {
-                // The extractor rejected its options: release the file the builder just opened.
+                // The extractor could not be created: release the file the builder just opened.
                 reader.Dispose();
                 throw;
             }
