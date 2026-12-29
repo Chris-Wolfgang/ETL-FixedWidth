@@ -81,7 +81,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     private readonly Encoding? _offsetEncoding;
     private long _currentByteOffset;
     private long _startByteOffset;
-    private IDisposable? _resumeReader;   // the StreamReader re-created after a resume seek, disposed with this instance
+    private IDisposable? _countingReader;   // the byte-counting reader used when offsets are tracked, disposed with this instance
 
 
 
@@ -226,20 +226,6 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     )
         : base(options)
     {
-        // Defensive invariant guard. Every caller-facing constructor null-checks its own source
-        // before delegating here, so this cannot fire today — it exists so that a constructor added
-        // later which forgets that check fails loudly at construction instead of NullReferencing
-        // somewhere downstream. It deliberately does NOT throw ArgumentNullException: neither
-        // parameter name would be the one the caller actually passed, which is the exact defect
-        // this class of guard is here to prevent.
-        if (reader is null && stream is null)
-        {
-            throw new InvalidOperationException
-            (
-                "Exactly one of reader or stream must be supplied."
-            );
-        }
-
         if (stream is not null)
         {
             var resolvedEncoding = encoding ?? Encoding.UTF8;
@@ -827,9 +813,9 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     {
         if (disposing)
         {
-            // A resume seek re-created the reader; dispose that too. Disposing the original _reader
-            // again is harmless (StreamReader.Dispose is idempotent).
-            _resumeReader?.Dispose();
+            // Byte-offset tracking reads through a counting reader (over a second reader after a
+            // resume seek); dispose it as well as the original.
+            _countingReader?.Dispose();
 
             if (_ownsReader)
             {
@@ -1377,16 +1363,15 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
                 throw new InvalidOperationException("StartByteOffset requires a seekable stream.");
             }
 
-            // Discard the original reader's buffer and re-read from the checkpoint. No BOM detection
-            // mid-file; the byte offset already accounts for the preamble consumed on the first run, and
-            // the text is decoded in the encoding that preamble named. A StreamReader still skips its
-            // encoding's own preamble at its first read even with detection off, which would swallow a
-            // U+FEFF that begins the checkpoint line (#929), so it reads with a preamble-free copy.
-            _reader.Dispose();
+            // Re-read from the checkpoint with a new reader; the original stays unused until the extractor
+            // disposes it. No BOM detection mid-file; the byte offset already accounts for the preamble
+            // consumed on the first run, and the text is decoded in the encoding that preamble named. A
+            // StreamReader still skips its encoding's own preamble at its first read even with detection off,
+            // which would swallow a U+FEFF that begins the checkpoint line (#929), so it reads with a
+            // preamble-free copy.
             _offsetStream.Seek(_startByteOffset, SeekOrigin.Begin);
             var seekedReader = new StreamReader(_offsetStream, WithoutPreamble(preamble.Encoding), detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
             counter = new ByteCountingLineReader(seekedReader, preamble.Encoding, _startByteOffset);
-            _resumeReader = counter;
         }
         else
         {
@@ -1395,6 +1380,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
             counter = new ByteCountingLineReader(_reader, preamble.Encoding, preamble.TextStart);
         }
 
+        _countingReader = counter;
         Interlocked.Exchange(ref _currentByteOffset, counter.BytesConsumed);
         return counter;
     }
