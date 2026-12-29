@@ -1,3 +1,5 @@
+// .NET Core only: see the class summary.
+#if NETCOREAPP
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -14,7 +16,6 @@ namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
 /// .NET Framework a <see cref="StreamReader"/> opened with <c>leaveOpen: true</c> ignores
 /// <see cref="StreamReader.Dispose()"/> and keeps reading, so there is nothing to observe there.
 /// </summary>
-#if NETCOREAPP
 public sealed class DisposeDuringExtractionTests
 {
     [ExcludeFromCodeCoverage]
