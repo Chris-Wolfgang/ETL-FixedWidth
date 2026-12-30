@@ -284,7 +284,7 @@ public sealed class MutantKillsBinaryLayoutTests
         );
         var records = new[] { new ShortText { Code = "\u00e9" } }.ToAsyncEnumerable();
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>
+        var ex = await Assert.ThrowsAsync<FieldOverflowException>
         (
             async () => await loader.LoadAsync(records, CancellationToken.None)
         );
