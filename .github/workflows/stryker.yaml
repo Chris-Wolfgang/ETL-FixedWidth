@@ -14,7 +14,8 @@
 #   run leaves the check "Expected" forever (repository baseline, required checks).
 # - schedule (weekly Sunday 06:00 UTC) + workflow_dispatch: full runs that also
 #   publish the score-history chart to gh-pages /dev/stryker and keep the single
-#   `kind:mutation-survives` tracking issue current.
+#   `kind:mutation-survives` tracking issue current: an open one is updated, or
+#   closed when nothing survives; none is ever opened.
 #
 # Configuration discovery - every config found is run, none is skipped:
 # - Root stryker-config.json (umbrella) AND every tests/**/stryker-config.json.
@@ -318,9 +319,10 @@ jobs:
           fail-on-alert: false
 
       - name: Track surviving mutants
-        # Writes the survivor worklist to the run summary and keeps ONE rolling
+        # Writes the survivor worklist to the run summary and keeps an open
         # `kind:mutation-survives` issue up to date (deliberately not one issue per
-        # survivor - there are dozens). Best-effort: never fails the run.
+        # survivor - there are dozens). It never opens one: with no open issue the
+        # worklist stays in the run summary. Best-effort: never fails the run.
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -355,16 +357,20 @@ jobs:
             printf '%s\n' "$survivors"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          gh label create "kind:mutation-survives" --repo "$GITHUB_REPOSITORY" \
-            --color BFD4F2 --description "A mutant survived - a test gap to close" 2>/dev/null || true
           title="Mutation survivors (${count}) - kill these to raise the score"
           body=$(printf '_Auto-updated by the Stryker workflow (run %s). Lowest mutation score **%s %%** (break floor: %s)._\n\n%s\n' \
                    "$GITHUB_RUN_ID" "$score" "${floors:-none}" "$survivors")
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "kind:mutation-survives" \
                        --state open --json number --jq '.[0].number' 2>/dev/null || true)
-          if [ -n "$existing" ]; then
-            gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" || true
+          if [ -z "$existing" ]; then
+            # No open tracking issue: open none. The worklist is in the run summary above.
+            echo "No open kind:mutation-survives issue; leaving the ${count} survivor(s) in the run summary."
+            exit 0
+          fi
+          if [ "$count" -eq 0 ]; then
+            comment=$(printf 'No surviving mutants in run %s (lowest mutation score **%s %%**, break floor: %s). Closing.' \
+                        "$GITHUB_RUN_ID" "$score" "${floors:-none}")
+            gh issue close "$existing" --repo "$GITHUB_REPOSITORY" --comment "$comment" || true
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" \
-              --label "kind:mutation-survives" || true
+            gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" || true
           fi
