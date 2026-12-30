@@ -81,7 +81,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     private readonly Encoding? _offsetEncoding;
     private long _currentByteOffset;
     private long _startByteOffset;
-    private IDisposable? _resumeReader;   // the StreamReader re-created after a resume seek, disposed with this instance
+    private IDisposable? _countingReader;   // the byte-counting reader used when offsets are tracked, disposed with this instance
 
 
 
@@ -226,20 +226,6 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     )
         : base(options)
     {
-        // Defensive invariant guard. Every caller-facing constructor null-checks its own source
-        // before delegating here, so this cannot fire today — it exists so that a constructor added
-        // later which forgets that check fails loudly at construction instead of NullReferencing
-        // somewhere downstream. It deliberately does NOT throw ArgumentNullException: neither
-        // parameter name would be the one the caller actually passed, which is the exact defect
-        // this class of guard is here to prevent.
-        if (reader is null && stream is null)
-        {
-            throw new InvalidOperationException
-            (
-                "Exactly one of reader or stream must be supplied."
-            );
-        }
-
         if (stream is not null)
         {
             var resolvedEncoding = encoding ?? Encoding.UTF8;
@@ -827,9 +813,9 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     {
         if (disposing)
         {
-            // A resume seek re-created the reader; dispose that too. Disposing the original _reader
-            // again is harmless (StreamReader.Dispose is idempotent).
-            _resumeReader?.Dispose();
+            // Byte-offset tracking reads through a counting reader (over a second reader after a
+            // resume seek); dispose it as well as the original.
+            _countingReader?.Dispose();
 
             if (_ownsReader)
             {
@@ -1377,14 +1363,15 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
                 throw new InvalidOperationException("StartByteOffset requires a seekable stream.");
             }
 
-            // Discard the original reader's buffer and re-read from the checkpoint. No BOM detection
-            // mid-file; the byte offset already accounts for the preamble consumed on the first run, and
-            // the text is decoded in the encoding that preamble named.
-            _reader.Dispose();
+            // Re-read from the checkpoint with a new reader; the original stays unused until the extractor
+            // disposes it. No BOM detection mid-file; the byte offset already accounts for the preamble
+            // consumed on the first run, and the text is decoded in the encoding that preamble named. A
+            // StreamReader still skips its encoding's own preamble at its first read even with detection off,
+            // which would swallow a U+FEFF that begins the checkpoint line (#929), so it reads with a
+            // preamble-free copy.
             _offsetStream.Seek(_startByteOffset, SeekOrigin.Begin);
-            var seekedReader = new StreamReader(_offsetStream, preamble.Encoding, detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
+            var seekedReader = new StreamReader(_offsetStream, WithoutPreamble(preamble.Encoding), detectEncodingFromByteOrderMarks: false, bufferSize: DefaultBufferSize, leaveOpen: true);
             counter = new ByteCountingLineReader(seekedReader, preamble.Encoding, _startByteOffset);
-            _resumeReader = counter;
         }
         else
         {
@@ -1393,6 +1380,7 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
             counter = new ByteCountingLineReader(_reader, preamble.Encoding, preamble.TextStart);
         }
 
+        _countingReader = counter;
         Interlocked.Exchange(ref _currentByteOffset, counter.BytesConsumed);
         return counter;
     }
@@ -1493,6 +1481,43 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     // encoding, and otherwise uses the encoding the mark names.
     private static Encoding SameOrDetected(Encoding configured, int codePage, Encoding detected)
         => configured.CodePage == codePage ? configured : detected;
+
+
+
+    /// <summary>
+    /// Returns <paramref name="encoding"/> without a preamble, so a <see cref="StreamReader"/> opened
+    /// mid-stream decodes a leading U+FEFF as text instead of skipping it as a byte-order mark (#929).
+    /// The UTF-8/16/32 encodings are rebuilt without a byte-order mark and keep the original's encoder
+    /// and decoder fallbacks. An encoding with no preamble, or one that is not UTF-8/16/32, is returned
+    /// unchanged.
+    /// </summary>
+    private static Encoding WithoutPreamble(Encoding encoding)
+    {
+        if (encoding.GetPreamble().Length == 0)
+        {
+            return encoding;
+        }
+
+        Encoding? bare = encoding.CodePage switch
+        {
+            Utf8CodePage => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            Utf16LittleEndianCodePage => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
+            Utf16BigEndianCodePage => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
+            Utf32LittleEndianCodePage => new UTF32Encoding(bigEndian: false, byteOrderMark: false),
+            Utf32BigEndianCodePage => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
+            _ => null,
+        };
+
+        if (bare is null)
+        {
+            return encoding;
+        }
+
+        var copy = (Encoding)bare.Clone();
+        copy.EncoderFallback = encoding.EncoderFallback;
+        copy.DecoderFallback = encoding.DecoderFallback;
+        return copy;
+    }
 
 
 

@@ -367,7 +367,20 @@ using var extractor = new FixedWidthMultiRecordExtractor
     .When(line => line[0] == 'T', typeof(TrailerRecord));
 ```
 
-Each record type keeps its own independent `[FixedWidthField]` layout. A line that matches no rule throws by default; set `UnmatchedLineHandling = UnmatchedLineHandling.Skip` to drop it, or register a catch-all type with `.Otherwise(typeof(UnknownRecord))`. Blank lines are skipped before predicates run (so a discriminator can index the line safely), and the extractor shares the family's `HeaderLineCount`, `FieldDelimiter`, `ValueParser`, `SkipItemCount`/`MaximumItemCount`, dead-letter `OnError`, and progress reporting.
+Each record type keeps its own independent `[FixedWidthField]` layout. A line that matches no rule throws by default; set `UnmatchedLineHandling = UnmatchedLineHandling.Skip` on the options record to drop it, or register a catch-all type with `.Otherwise(typeof(UnknownRecord))`. Blank lines are skipped before predicates run (so a discriminator can index the line safely; set `SkipBlankLines = false` to route them), and the extractor shares the family's `HeaderLineCount`, `FieldDelimiter`, `ValueParser`, `SkipItemCount`/`MaximumItemCount`, dead-letter `OnError`, and progress reporting. All of these settings live on `FixedWidthMultiRecordExtractorOptions`, which both the `TextReader` and the `Stream` constructors take; the same-named `init` properties on the extractor itself are obsolete and go in the 2027-01-15 removal wave.
+
+```csharp
+using var extractor = new FixedWidthMultiRecordExtractor
+(
+    new StringReader(text),
+    new FixedWidthMultiRecordExtractorOptions
+    {
+        HeaderLineCount = 1,
+        UnmatchedLineHandling = UnmatchedLineHandling.Skip,
+    }
+)
+    .When(line => line[0] == 'D', typeof(DetailRecord));
+```
 
 **Trailer record-count validation** falls out of this naturally: capture the trailer as it streams past, count the details, and compare — no extra API needed.
 

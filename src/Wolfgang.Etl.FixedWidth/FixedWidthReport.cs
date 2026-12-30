@@ -11,16 +11,42 @@ namespace Wolfgang.Etl.FixedWidth;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CurrentLineNumber"/> reflects the physical line currently being
-/// processed — the same number shown in an editor such as Notepad++. It is updated
+/// For the text stages, <see cref="CurrentLineNumber"/> reflects the physical line currently
+/// being processed — the same number shown in an editor such as Notepad++. It is updated
 /// <em>before</em> a line is parsed or written so that if an exception is thrown,
 /// the reported line number points directly to the offending line in the file.
 /// </para>
 /// <para>
-/// For the extractor, <see cref="CurrentLineNumber"/> includes header lines,
-/// the separator line, and all data lines. For the loader, it includes the header
-/// line, the separator line, and all data lines written so far.
+/// Every stage reports through this one type, but a binary stage has no lines and the
+/// transformer has neither lines nor records of its own, so <see cref="CurrentLineNumber"/>
+/// counts a different quantity in each stage:
 /// </para>
+/// <list type="table">
+///   <listheader>
+///     <term>Stage</term>
+///     <description><see cref="CurrentLineNumber"/> counts</description>
+///   </listheader>
+///   <item>
+///     <term><see cref="FixedWidthExtractor{TRecord}"/>, <see cref="FixedWidthMultiRecordExtractor"/></term>
+///     <description>Physical lines read, including header, separator, blank and filtered lines.</description>
+///   </item>
+///   <item>
+///     <term><see cref="FixedWidthLoader{TRecord}"/></term>
+///     <description>Lines written, including the header and separator lines.</description>
+///   </item>
+///   <item>
+///     <term><see cref="FixedWidthBinaryExtractor{TRecord}"/></term>
+///     <description>Records read, including records skipped by <c>SkipItemCount</c> and by the error policy. Not a line number.</description>
+///   </item>
+///   <item>
+///     <term><see cref="FixedWidthBinaryLoader{TRecord}"/></term>
+///     <description>Records written, plus records the error policy skipped. Records skipped by <c>SkipItemCount</c> are not counted. Not a line number.</description>
+///   </item>
+///   <item>
+///     <term><see cref="FixedWidthTransformer{TSource, TDestination}"/></term>
+///     <description><see cref="Report.CurrentItemCount"/> plus <see cref="CurrentSkippedItemCount"/>; items that failed are not counted. Not a line number.</description>
+///   </item>
+/// </list>
 /// </remarks>
 public record FixedWidthReport : Report
 {
@@ -149,10 +175,14 @@ public record FixedWidthReport : Report
 
 
     /// <summary>
-    /// The 1-based physical line number of the line currently being processed.
+    /// For the text stages, the 1-based physical line number of the line currently being processed.
     /// Matches the line number shown in a text editor — no adjustment is needed
     /// for header or separator lines. If an exception is thrown during processing,
     /// this value points to the line that caused it.
     /// </summary>
+    /// <remarks>
+    /// The binary stages report a record position here and the transformer an item count, not a
+    /// line number. The <see cref="FixedWidthReport"/> remarks list what each stage counts.
+    /// </remarks>
     public long CurrentLineNumber { get; }
 }

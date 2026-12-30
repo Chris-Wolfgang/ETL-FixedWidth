@@ -42,6 +42,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
     // Null when the caller supplied no options - the signal to fall back to the
     // [Obsolete] Encoding property.
     private readonly Encoding? _optionsEncoding;
+    private readonly FixedWidthDataReaderOptions _options;
     private readonly bool _ownsReader;
     private readonly ILogger _logger;
     private readonly FieldMapResult _fieldMap;
@@ -71,6 +72,32 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
     public FixedWidthDataReader(TextReader reader, ILogger<FixedWidthDataReader<TRecord>>? logger = null)
         : this(reader ?? throw new ArgumentNullException(nameof(reader)), stream: null, options: null, logger)
+    {
+    }
+
+
+
+    /// <summary>
+    /// Initializes a new <see cref="FixedWidthDataReader{TRecord}"/> reading from a
+    /// <see cref="TextReader"/>, with its configuration taken from <paramref name="options"/>
+    /// (ETL-Abstractions ADR-0009). The caller owns the reader's lifetime — it is not disposed.
+    /// <see cref="FixedWidthDataReaderOptions.Encoding"/> is not used for a <see cref="TextReader"/> source.
+    /// </summary>
+    /// <param name="reader">The fixed-width text source.</param>
+    /// <param name="options">The reader configuration; <see langword="null"/> keeps the defaults.</param>
+    /// <param name="logger">
+    /// An optional <see cref="ILogger{TCategoryName}"/> for diagnostic output. Pass
+    /// <see langword="null"/> (the default) to disable logging.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
+    [SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Mirrors FixedWidthMultiRecordExtractor: the shipped (TextReader, logger) overload keeps its optional logger, so dropping either default is a source break. The constructor set is settled in the removal wave (#373, not before 2027-01-15).")]
+    public FixedWidthDataReader
+    (
+        TextReader reader,
+        FixedWidthDataReaderOptions? options,
+        ILogger<FixedWidthDataReader<TRecord>>? logger = null
+    )
+        : this(reader ?? throw new ArgumentNullException(nameof(reader)), stream: null, options, logger)
     {
     }
 
@@ -126,7 +153,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
     /// </summary>
     /// <param name="reader">The supplied <see cref="TextReader"/>, or <see langword="null"/> when constructed from a stream.</param>
     /// <param name="stream">The supplied <see cref="Stream"/>, or <see langword="null"/> when constructed from a reader.</param>
-    /// <param name="options">Stream-decoding options; ignored on the reader path, where they cannot be supplied.</param>
+    /// <param name="options">The reader configuration; its <c>Encoding</c> is ignored on the reader path.</param>
     /// <param name="logger">The logger to use, or <see langword="null"/> for <see cref="NullLogger.Instance"/>.</param>
     private FixedWidthDataReader
     (
@@ -136,20 +163,6 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
         ILogger<FixedWidthDataReader<TRecord>>? logger
     )
     {
-        // Defensive invariant guard. Every caller-facing constructor null-checks its own source
-        // before delegating here, so this cannot fire today — it exists so that a constructor added
-        // later which forgets that check fails loudly at construction instead of NullReferencing
-        // somewhere downstream. It deliberately does NOT throw ArgumentNullException: neither
-        // parameter name would be the one the caller actually passed, which is the exact defect
-        // this class of guard is here to prevent.
-        if (reader is null && stream is null)
-        {
-            throw new InvalidOperationException
-            (
-                "Exactly one of reader or stream must be supplied."
-            );
-        }
-
         if (stream is not null)
         {
             _stream = stream;
@@ -161,6 +174,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
         }
 
         _optionsEncoding = options?.Encoding;
+        _options = options ?? new FixedWidthDataReaderOptions();
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _fieldMap = FieldMap.GetResult<TRecord>();
         _names = BuildNames(_fieldMap);
@@ -198,47 +212,138 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
     // Configuration (mirrors FixedWidthExtractor<TRecord>)
     // ------------------------------------------------------------------
 
-    /// <summary>The number of leading lines to treat as a header and skip. Default 0.</summary>
-    public int HeaderLineCount { get; init; }
+    // The settings below moved to FixedWidthDataReaderOptions (#914, ADR-0009). Each obsolete
+    // property keeps a nullable "set by the caller" slot: a value assigned through the property
+    // wins, otherwise the options record's value (or its default) applies. Property-wins keeps
+    // existing code that passes options for Encoding AND sets, say, HeaderLineCount through an
+    // object initializer working unchanged; options-wins would silently reset that header count to
+    // the record's default. Reads go through the Effective* members, never the properties.
+    private int? _headerLineCount;
+    private long? _skipItemCount;
+    private long? _maximumItemCount;
+    private BlankLineHandling? _blankLineHandling;
+    private MalformedLineHandling? _malformedLineHandling;
+    private bool _fieldDelimiterSet;
+    private string? _fieldDelimiter;
 
 
 
-    /// <summary>The number of data rows to skip before the first row is served. Default 0.</summary>
+    private int EffectiveHeaderLineCount => _headerLineCount ?? _options.HeaderLineCount;
+
+    private long EffectiveSkipItemCount => _skipItemCount ?? _options.SkipItemCount;
+
+    private long EffectiveMaximumItemCount => _maximumItemCount ?? _options.MaximumItemCount;
+
+    private BlankLineHandling EffectiveBlankLineHandling => _blankLineHandling ?? _options.BlankLineHandling;
+
+    private MalformedLineHandling EffectiveMalformedLineHandling => _malformedLineHandling ?? _options.MalformedLineHandling;
+
+    private string? EffectiveFieldDelimiter => _fieldDelimiterSet ? _fieldDelimiter : _options.FieldDelimiter;
+
+
+
+    /// <summary>
+    /// The number of leading lines to treat as a header and skip. Superseded by
+    /// <see cref="FixedWidthDataReaderOptions.HeaderLineCount"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set HeaderLineCount on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public int HeaderLineCount
+    {
+        get => EffectiveHeaderLineCount;
+        init => _headerLineCount = value;
+    }
+
+
+
+    /// <summary>
+    /// The number of data rows to skip before the first row is served. Superseded by
+    /// <see cref="FixedWidthDataReaderOptions.SkipItemCount"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    [Obsolete("Set SkipItemCount on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public long SkipItemCount
     {
-        get;
-        init => field = value >= 0
+        get => EffectiveSkipItemCount;
+        init => _skipItemCount = value >= 0
             ? value
             : throw new ArgumentOutOfRangeException(nameof(value), value, "SkipItemCount cannot be negative.");
     }
 
 
 
-    /// <summary>The maximum number of data rows to serve. Default <see cref="long.MaxValue"/>.</summary>
+    /// <summary>
+    /// The maximum number of data rows to serve. Superseded by
+    /// <see cref="FixedWidthDataReaderOptions.MaximumItemCount"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than one.</exception>
+    [Obsolete("Set MaximumItemCount on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public long MaximumItemCount
     {
-        get;
-        init => field = value >= 1
+        get => EffectiveMaximumItemCount;
+        init => _maximumItemCount = value >= 1
             ? value
             : throw new ArgumentOutOfRangeException(nameof(value), value, "MaximumItemCount must be at least 1.");
-    } = long.MaxValue;
+    }
 
 
 
-    /// <summary>How blank lines are handled. Default <see cref="BlankLineHandling.ThrowException"/>.</summary>
-    public BlankLineHandling BlankLineHandling { get; init; } = BlankLineHandling.ThrowException;
+    /// <summary>
+    /// How blank lines are handled. Superseded by <see cref="FixedWidthDataReaderOptions.BlankLineHandling"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set BlankLineHandling on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public BlankLineHandling BlankLineHandling
+    {
+        get => EffectiveBlankLineHandling;
+        init => _blankLineHandling = value;
+    }
 
 
 
-    /// <summary>How malformed lines are handled. Default <see cref="MalformedLineHandling.ThrowException"/>.</summary>
-    public MalformedLineHandling MalformedLineHandling { get; init; } = MalformedLineHandling.ThrowException;
+    /// <summary>
+    /// How malformed lines are handled. Superseded by <see cref="FixedWidthDataReaderOptions.MalformedLineHandling"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here wins over the options record.
+    /// </remarks>
+    [Obsolete("Set MalformedLineHandling on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public MalformedLineHandling MalformedLineHandling
+    {
+        get => EffectiveMalformedLineHandling;
+        init => _malformedLineHandling = value;
+    }
 
 
 
-    /// <summary>The inter-field delimiter used when the file was written, or <see langword="null"/> for none.</summary>
-    public string? FieldDelimiter { get; init; }
+    /// <summary>
+    /// The inter-field delimiter used when the file was written, or <see langword="null"/> for none.
+    /// Superseded by <see cref="FixedWidthDataReaderOptions.FieldDelimiter"/>.
+    /// </summary>
+    /// <remarks>
+    /// Reading it returns the value in effect. A value set here, <see langword="null"/> included,
+    /// wins over the options record.
+    /// </remarks>
+    [Obsolete("Set FieldDelimiter on FixedWidthDataReaderOptions and pass it to the constructor instead. This property will be removed in a future release.")]
+    public string? FieldDelimiter
+    {
+        get => _fieldDelimiterSet ? _fieldDelimiter : _options.FieldDelimiter;
+        init
+        {
+            _fieldDelimiter = value;
+            _fieldDelimiterSet = true;
+        }
+    }
 
 
 
@@ -267,7 +372,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
 
         while (true)
         {
-            if (_recordsRead >= MaximumItemCount)
+            if (_recordsRead >= EffectiveMaximumItemCount)
             {
                 _hasRow = false;
                 return false;
@@ -283,7 +388,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             _currentLineNumber++;
 
             // Leading header lines are consumed first and never served.
-            if (_headerLinesConsumed < HeaderLineCount)
+            if (_headerLinesConsumed < EffectiveHeaderLineCount)
             {
                 _headerLinesConsumed++;
                 continue;
@@ -291,16 +396,16 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
 
             if (IsBlank(line))
             {
-                if (BlankLineHandling == BlankLineHandling.Skip)
+                if (EffectiveBlankLineHandling == BlankLineHandling.Skip)
                 {
                     continue;
                 }
 
-                if (BlankLineHandling == BlankLineHandling.ThrowException)
+                if (EffectiveBlankLineHandling == BlankLineHandling.ThrowException)
                 {
                     // Same TFM-conditional nullability as the FillRow path below.
 #pragma warning disable S8969 // Remove this null-forgiving operator
-                    var delimiterWidth = string.IsNullOrEmpty(FieldDelimiter) ? 0 : FieldDelimiter!.Length;
+                    var delimiterWidth = EffectiveFieldDelimiter is { Length: > 0 } delimiter ? delimiter.Length : 0;
 #pragma warning restore S8969
                     var expectedWidth = _fieldMap.ExpectedLineWidth + (delimiterWidth * Math.Max(0, _fieldMap.TotalColumnCount - 1));
                     throw new LineTooShortException
@@ -314,7 +419,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
                 }
 
                 // ReturnDefault — participates in the skip/max budgets like a data row.
-                if (_dataLinesSkipped < SkipItemCount)
+                if (_dataLinesSkipped < EffectiveSkipItemCount)
                 {
                     _dataLinesSkipped++;
                     continue;
@@ -326,7 +431,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
                 return true;
             }
 
-            if (_dataLinesSkipped < SkipItemCount)
+            if (_dataLinesSkipped < EffectiveSkipItemCount)
             {
                 _dataLinesSkipped++;
                 continue;
@@ -342,12 +447,12 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
                 // two rows, so there is no valid current row until a later Read succeeds.
                 _hasRow = false;
 
-                if (MalformedLineHandling == MalformedLineHandling.Skip)
+                if (EffectiveMalformedLineHandling == MalformedLineHandling.Skip)
                 {
                     continue;
                 }
 
-                if (MalformedLineHandling == MalformedLineHandling.ReturnDefault)
+                if (EffectiveMalformedLineHandling == MalformedLineHandling.ReturnDefault)
                 {
                     FillDefaultRow();
                     _recordsRead++;
@@ -701,9 +806,9 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
                 "FixedWidthDataReader started for {RecordType}: HeaderLineCount={HeaderLineCount}, " +
                 "SkipItemCount={SkipItemCount}, MaximumItemCount={MaximumItemCount}",
                 typeof(TRecord).Name,
-                HeaderLineCount,
-                SkipItemCount,
-                MaximumItemCount
+                EffectiveHeaderLineCount,
+                EffectiveSkipItemCount,
+                EffectiveMaximumItemCount
             );
         }
     }
@@ -729,7 +834,7 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
         // lacks [NotNullWhen(false)]; nullable flow-analysis on modern TFMs sees it as
         // redundant (S8969). Keep the `!` and silence on the newer TFMs.
 #pragma warning disable S8969 // Remove this null-forgiving operator
-        var delimiterWidth = string.IsNullOrEmpty(FieldDelimiter) ? 0 : FieldDelimiter!.Length;
+        var delimiterWidth = EffectiveFieldDelimiter is { Length: > 0 } delimiter ? delimiter.Length : 0;
 #pragma warning restore S8969
         var delimiterCount = Math.Max(0, _fieldMap.TotalColumnCount - 1);
         var fullExpectedWidth = _fieldMap.ExpectedLineWidth + (delimiterWidth * delimiterCount);
