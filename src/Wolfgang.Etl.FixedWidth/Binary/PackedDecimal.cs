@@ -74,12 +74,8 @@ internal static class PackedDecimal
             value = -value;
         }
 
-        if (scale > 0)
-        {
-            value /= Pow10(scale);
-        }
-
-        return value;
+        // Pow10(0) is 1, so a scale of 0 leaves the value unchanged.
+        return value / Pow10(scale);
     }
 
 
@@ -127,7 +123,7 @@ internal static class PackedDecimal
         var negative = value < 0;
 
         var maxDigits = (destination.Length * 2) - 1;
-        var digits = unscaled.ToString("F0", CultureInfo.InvariantCulture);
+        var digits = unscaled.ToString(CultureInfo.InvariantCulture);
         if (digits.Length > maxDigits)
         {
             throw new OverflowException
@@ -137,18 +133,24 @@ internal static class PackedDecimal
         }
 
         var padded = digits.PadLeft(maxDigits, '0');
-        destination.Clear();
+        var last = destination.Length - 1;
+        var sign = negative ? 0x0D : 0x0C;
 
-        for (var d = 0; d < maxDigits; d++)
+        // Each byte holds two digits, high nibble first. The last byte holds the final digit and,
+        // in its low nibble, the sign: 0xC positive, 0xD negative.
+        for (var i = 0; i < destination.Length; i++)
         {
-            var digit = padded[d] - '0';
-            var byteIndex = d / 2;
-            destination[byteIndex] |= (byte)((d % 2 == 0) ? digit << 4 : digit);
+            var high = Digit(padded, 2 * i);
+            var low = i < last ? Digit(padded, (2 * i) + 1) : sign;
+            destination[i] = (byte)((high << 4) | low);
         }
-
-        // Sign nibble in the low nibble of the last byte: 0xC positive, 0xD negative.
-        destination[destination.Length - 1] |= (byte)(negative ? 0x0D : 0x0C);
     }
+
+
+
+    // Both nibbles read their digit through here, so a change to the conversion corrupts the
+    // low nibble too and cannot hide in the bits the byte cast drops from the shifted high nibble.
+    private static int Digit(string digits, int index) => digits[index] - '0';
 
 
 

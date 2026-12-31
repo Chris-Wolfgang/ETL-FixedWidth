@@ -73,9 +73,7 @@ internal sealed class ByteCountingLineReader : TextReader
 
     private bool FillBuffer()
     {
-        // Every read goes through here before it touches the inner reader, but a read served from
-        // the buffer does not, so the public read methods also check.
-        ThrowIfDisposed();
+        // Only the public read methods call this, and each checks for disposal first.
         _bufferLength = _inner.Read(_buffer, 0, _buffer.Length);
         _bufferPosition = 0;
         return _bufferLength > 0;

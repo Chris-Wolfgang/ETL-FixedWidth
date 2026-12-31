@@ -190,8 +190,8 @@ internal static class BinaryFieldMap
 #endif
     private static Action<object, object?> CompileSetter(PropertyInfo property)
     {
-        var instance = Expression.Parameter(typeof(object), "instance");
-        var value = Expression.Parameter(typeof(object), "value");
+        var instance = Expression.Parameter(typeof(object));
+        var value = Expression.Parameter(typeof(object));
         var assign = Expression.Assign
         (
             Expression.Property(property.DeclaringType!.IsValueType
@@ -210,7 +210,7 @@ internal static class BinaryFieldMap
 #endif
     private static Func<object, object?> CompileGetter(PropertyInfo property)
     {
-        var instance = Expression.Parameter(typeof(object), "instance");
+        var instance = Expression.Parameter(typeof(object));
         var access = Expression.Property(Expression.Convert(instance, property.DeclaringType!), property);
         var boxed = Expression.Convert(access, typeof(object));
 

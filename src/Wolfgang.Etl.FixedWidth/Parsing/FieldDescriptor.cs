@@ -198,7 +198,7 @@ internal sealed class FieldDescriptor
     private static Func<object, object?> CompileGetter(PropertyInfo property)
     {
         // Parameter: object instance
-        var instance = Expression.Parameter(typeof(object), "instance");
+        var instance = Expression.Parameter(typeof(object));
 
         // (DeclaringType)instance
         var cast = Expression.Convert(instance, property.DeclaringType!);
@@ -224,8 +224,8 @@ internal sealed class FieldDescriptor
     private static Action<object, object?> CompileSetter(PropertyInfo property)
     {
         // Parameters: object instance, object? value
-        var instance = Expression.Parameter(typeof(object), "instance");
-        var value = Expression.Parameter(typeof(object), "value");
+        var instance = Expression.Parameter(typeof(object));
+        var value = Expression.Parameter(typeof(object));
 
         // (DeclaringType)instance. For a value type, Unbox yields a reference into the boxed
         // instance so the assignment mutates it; Convert would unbox to a temporary copy.
