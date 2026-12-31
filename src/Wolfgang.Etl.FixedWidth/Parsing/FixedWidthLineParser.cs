@@ -177,17 +177,17 @@ internal static class FixedWidthLineParser
         // Stack-allocate a small buffer; field widths are typically tiny.
         const int stackBufferSize = 128;
         Span<char> buffer = stackalloc char[stackBufferSize];
-        var prefix = count < stackBufferSize ? count : stackBufferSize;
+        var prefix = Math.Min(count, stackBufferSize);
         buffer.Slice(0, prefix).Fill(padChar);
         while (count > 0)
         {
-            var chunk = count < stackBufferSize ? count : stackBufferSize;
+            var chunk = Math.Min(count, stackBufferSize);
             writer.Write(buffer.Slice(0, chunk));
             count -= chunk;
         }
 #else
         const int maxBufferSize = 128;
-        var bufferSize = count < maxBufferSize ? count : maxBufferSize;
+        var bufferSize = Math.Min(count, maxBufferSize);
         var buffer = ArrayPool<char>.Shared.Rent(bufferSize);
         try
         {
@@ -198,7 +198,7 @@ internal static class FixedWidthLineParser
 
             while (count > 0)
             {
-                var chunk = count < bufferSize ? count : bufferSize;
+                var chunk = Math.Min(count, bufferSize);
                 writer.Write(buffer, 0, chunk);
                 count -= chunk;
             }

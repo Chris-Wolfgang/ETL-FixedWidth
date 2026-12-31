@@ -302,8 +302,8 @@ public sealed class FixedWidthTransformer
             .Where(p => p.SetMethod != null && p.SetMethod.IsPublic && p.GetIndexParameters().Length == 0)
             .ToDictionary(p => p.Name, StringComparer.Ordinal);
 
-        var source = Expression.Parameter(typeof(TSource), "source");
-        var destination = Expression.Variable(typeof(TDestination), "destination");
+        var source = Expression.Parameter(typeof(TSource));
+        var destination = Expression.Variable(typeof(TDestination));
 
         var body = new List<Expression> { Expression.Assign(destination, construct) };
 
