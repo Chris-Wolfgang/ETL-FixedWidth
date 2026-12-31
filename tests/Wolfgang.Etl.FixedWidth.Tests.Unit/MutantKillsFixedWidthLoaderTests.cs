@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.Metrics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -198,7 +199,7 @@ public sealed class MutantKillsFixedWidthLoaderTests
     [Fact]
     public async Task Skipped_items_emit_the_items_skipped_metric_when_a_listener_is_subscribed()
     {
-        long skipped = 0;
+        var skipped = new StrongBox<long>();
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, l) =>
@@ -223,7 +224,7 @@ public sealed class MutantKillsFixedWidthLoaderTests
                     if (string.Equals(tag.Key, "etl.record_type", StringComparison.Ordinal)
                         && string.Equals(tag.Value as string, nameof(LoaderSkipMetricsRecord), StringComparison.Ordinal))
                     {
-                        Interlocked.Add(ref skipped, value);
+                        Interlocked.Add(ref skipped.Value, value);
                     }
                 }
             }
@@ -246,7 +247,7 @@ public sealed class MutantKillsFixedWidthLoaderTests
             }.ToAsyncEnumerable()
         );
 
-        Assert.Equal(2, Interlocked.Read(ref skipped));
+        Assert.Equal(2, Interlocked.Read(ref skipped.Value));
     }
 
 
@@ -315,11 +316,12 @@ public sealed class MutantKillsFixedWidthLoaderTests
         using var loader = new FixedWidthLoader<PersonRecord>(new StringWriter(), logger);
 
         await loader.LoadAsync(new[] { Person() }.ToAsyncEnumerable());
+        var information = MessagesAt(logger, LogLevel.Information);
 
         Assert.Equal
         (
             "Loading completed for PersonRecord: 1 items loaded, 0 skipped, 1 lines written",
-            MessagesAt(logger, LogLevel.Information).Last()
+            information[information.Count - 1]
         );
         Assert.Contains
         (

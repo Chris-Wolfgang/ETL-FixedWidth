@@ -378,7 +378,7 @@ public sealed class MutantKillsBinaryStreamingTests
         public override void Post(SendOrPostCallback d, object? state)
         {
             Interlocked.Increment(ref _posts);
-            base.Post(d, state);
+            ThreadPool.QueueUserWorkItem(d.Invoke, state);
         }
     }
 
