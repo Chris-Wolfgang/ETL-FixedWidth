@@ -519,11 +519,12 @@ public sealed class MutantKillsFixedWidthExtractorTests
         using var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(PersonLine), logger);
 
         await extractor.ExtractAsync(CancellationToken.None).ToListAsync();
+        var information = MessagesAt(logger, LogLevel.Information);
 
         Assert.Equal
         (
             "Extraction completed for PersonRecord: 1 items extracted, 0 skipped, 1 lines read",
-            MessagesAt(logger, LogLevel.Information).Last()
+            information[information.Count - 1]
         );
         Assert.Contains
         (

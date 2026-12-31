@@ -501,7 +501,7 @@ public sealed class MutantKillsLoaderAndTransformerSurvivorsTests
             {
                 // Keep the Task<bool> so its result is read below; the helper only needs it as a Task.
                 moving = enumerator.MoveNextAsync().AsTask();
-                return moving;
+                return (Task)moving;
             },
             source.Release
         );
