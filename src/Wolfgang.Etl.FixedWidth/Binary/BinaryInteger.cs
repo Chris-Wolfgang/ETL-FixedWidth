@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Wolfgang.Etl.FixedWidth.Binary;
 
@@ -86,7 +87,7 @@ internal static class BinaryInteger
 
         if (!FitsInField(value, byteLength, signed))
         {
-            throw new OverflowException($"Value {value} does not fit in a {byteLength}-byte {(signed ? "signed" : "unsigned")} binary field.");
+            throw new OverflowException($"Value {value.ToString(CultureInfo.InvariantCulture)} does not fit in a {byteLength}-byte {(signed ? "signed" : "unsigned")} binary field.");
         }
 
         var bits = unchecked((ulong)value);
