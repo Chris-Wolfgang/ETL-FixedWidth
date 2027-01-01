@@ -43,8 +43,8 @@ public class MutantKillsConverterAndBuilderAreaTests
 
 
 
-        public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value)
-            => new ParsedByCustomConverter((string)value);
+        public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object? value)
+            => new ParsedByCustomConverter((string)value!);
     }
 
 
