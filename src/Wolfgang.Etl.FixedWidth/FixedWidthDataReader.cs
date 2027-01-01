@@ -370,18 +370,21 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             LogReadStarted();
         }
 
+        // There is no current row until this call serves one. Every other way out - the end of the
+        // data, the maximum, or an exception from the source, a blank line or a malformed line - leaves
+        // the previous row unreadable; FillRow may already have overwritten part of it.
+        _hasRow = false;
+
         while (true)
         {
             if (_recordsRead >= EffectiveMaximumItemCount)
             {
-                _hasRow = false;
                 return false;
             }
 
             var line = reader.ReadLine();
             if (line == null)
             {
-                _hasRow = false;
                 return false;
             }
 
@@ -443,10 +446,6 @@ public sealed class FixedWidthDataReader<[DynamicallyAccessedMembers(TrimmedMemb
             }
             catch (MalformedLineException)
             {
-                // FillRow may have overwritten some columns before it threw: the buffer now mixes
-                // two rows, so there is no valid current row until a later Read succeeds.
-                _hasRow = false;
-
                 if (EffectiveMalformedLineHandling == MalformedLineHandling.Skip)
                 {
                     continue;

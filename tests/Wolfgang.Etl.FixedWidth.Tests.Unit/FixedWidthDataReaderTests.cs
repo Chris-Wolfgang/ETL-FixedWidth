@@ -570,6 +570,67 @@ public sealed class FixedWidthDataReaderTests
 
 
     [Fact]
+    public void After_Read_throws_on_a_blank_line_the_previous_row_is_no_longer_readable()
+    {
+        using var reader = Reader(Line("Alice", "Smith", 30, "42"), string.Empty, Line("Bob", "Jones", 41, "7"));
+
+        Assert.True(reader.Read());
+        Assert.Throws<LineTooShortException>(() => reader.Read());
+
+        Assert.Throws<InvalidOperationException>(() => reader.GetValue(0));
+    }
+
+
+    [Fact]
+    public void After_Read_throws_on_a_value_that_does_not_convert_the_previous_row_is_no_longer_readable()
+    {
+        using var reader = Reader(Line("Alice", "Smith", 30, "42"), Line("Bob", "Jones", 41, "seven"));
+
+        Assert.True(reader.Read());
+        Assert.ThrowsAny<Exception>(() => reader.Read());
+
+        Assert.Throws<InvalidOperationException>(() => reader.GetValue(0));
+    }
+
+
+    // Serves its first line, then fails like a source whose stream broke.
+    private sealed class FailsOnSecondLineReader : StringReader
+    {
+        private int _lines;
+
+
+
+        public FailsOnSecondLineReader(string text)
+            : base(text)
+        {
+        }
+
+
+
+        public override string? ReadLine()
+        {
+            _lines++;
+            return _lines == 2
+                ? throw new IOException("The source failed.")
+                : base.ReadLine();
+        }
+    }
+
+
+    [Fact]
+    public void After_Read_throws_because_the_source_failed_the_previous_row_is_no_longer_readable()
+    {
+        using var source = new FailsOnSecondLineReader(Line("Alice", "Smith", 30, "42") + "\n" + Line("Bob", "Jones", 41, "7"));
+        using var reader = new FixedWidthDataReader<Person>(source);
+
+        Assert.True(reader.Read());
+        Assert.Throws<IOException>(() => reader.Read());
+
+        Assert.Throws<InvalidOperationException>(() => reader.GetValue(0));
+    }
+
+
+    [Fact]
     public void GetValues_and_IsDBNull_need_a_current_row()
     {
         using var reader = Reader(Line("A", "1", 1, "1"));
