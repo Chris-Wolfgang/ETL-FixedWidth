@@ -256,5 +256,35 @@ public sealed class FixedWidthAccessorGeneratorOutputTests
 
         Assert.DoesNotContain("FixedWidthAccessors_", output, StringComparison.Ordinal);
     }
+
+
+
+    [Fact]
+    public void Generates_nothing_for_a_file_local_type()
+    {
+        // A file-local type is visible only in its own file, so generated code cannot name it (#953).
+        var output = RunGenerator(
+            "using Wolfgang.Etl.FixedWidth.Attributes;\n" +
+            "namespace Consumer;\n" +
+            "file class Row\n{\n" +
+            "    [FixedWidthField(0, 5)] public string Name { get; set; } = \"\";\n}\n");
+
+        Assert.DoesNotContain("FixedWidthAccessors_", output, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void Generates_nothing_for_a_type_nested_in_a_file_local_type()
+    {
+        var output = RunGenerator(
+            "using Wolfgang.Etl.FixedWidth.Attributes;\n" +
+            "namespace Consumer;\n" +
+            "file class Outer\n{\n" +
+            "    public class Row\n    {\n" +
+            "        [FixedWidthField(0, 5)] public string Name { get; set; } = \"\";\n    }\n}\n");
+
+        Assert.DoesNotContain("FixedWidthAccessors_", output, StringComparison.Ordinal);
+    }
 }
 #endif

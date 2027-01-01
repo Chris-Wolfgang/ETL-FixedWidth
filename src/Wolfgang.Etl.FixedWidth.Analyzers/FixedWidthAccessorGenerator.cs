@@ -305,6 +305,13 @@ public sealed class FixedWidthAccessorGenerator : IIncrementalGenerator
     {
         for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
         {
+            // A file-local type reports Internal accessibility, but its name is visible only in the
+            // file that declares it, never in the generated file (CS0234 there).
+            if (current.IsFileLocal)
+            {
+                return false;
+            }
+
             if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
             {
                 return false;
