@@ -1487,37 +1487,12 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// <summary>
     /// Returns <paramref name="encoding"/> without a preamble, so a <see cref="StreamReader"/> opened
     /// mid-stream decodes a leading U+FEFF as text instead of skipping it as a byte-order mark (#929).
-    /// The UTF-8/16/32 encodings are rebuilt without a byte-order mark and keep the original's encoder
-    /// and decoder fallbacks. An encoding with no preamble, or one that is not UTF-8/16/32, is returned
-    /// unchanged.
+    /// An encoding with a preamble is wrapped in a <see cref="PreambleFreeEncoding"/>, which hands every
+    /// other call to it, so its fallbacks and any overridden decoder are kept. An encoding with no
+    /// preamble is returned unchanged.
     /// </summary>
     private static Encoding WithoutPreamble(Encoding encoding)
-    {
-        if (encoding.GetPreamble().Length == 0)
-        {
-            return encoding;
-        }
-
-        Encoding? bare = encoding.CodePage switch
-        {
-            Utf8CodePage => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            Utf16LittleEndianCodePage => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
-            Utf16BigEndianCodePage => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
-            Utf32LittleEndianCodePage => new UTF32Encoding(bigEndian: false, byteOrderMark: false),
-            Utf32BigEndianCodePage => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
-            _ => null,
-        };
-
-        if (bare is null)
-        {
-            return encoding;
-        }
-
-        var copy = (Encoding)bare.Clone();
-        copy.EncoderFallback = encoding.EncoderFallback;
-        copy.DecoderFallback = encoding.DecoderFallback;
-        return copy;
-    }
+        => encoding.GetPreamble().Length == 0 ? encoding : new PreambleFreeEncoding(encoding);
 
 
 

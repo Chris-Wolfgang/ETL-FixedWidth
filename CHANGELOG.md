@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Binary text fields whose encoding does not produce exactly the field's byte length now raise `FieldOverflowException` routed through `ErrorPolicy`, so a record can be skipped instead of aborting the load. (#868)
 - Disposing a `FixedWidthExtractor` that tracks byte offsets while it is still being enumerated now makes the next read throw `ObjectDisposedException`, as it already did without offset tracking, instead of returning lines still in the offset reader's buffer. (#944)
-- `FixedWidthExtractor<TRecord>` resumed at `StartByteOffset` now keeps a U+FEFF that begins the checkpoint line, as a run from the start does. The resumed reader used to skip it as a byte-order mark, so the line parsed one character short. The fix applies to UTF-8 and to detected UTF-16 and UTF-32 files, and the configured encoder and decoder fallbacks are kept. (#929)
+- `FixedWidthExtractor<TRecord>` resumed at `StartByteOffset` now keeps a U+FEFF that begins the checkpoint line, as a run from the start does. The resumed reader used to skip it as a byte-order mark, so the line parsed one character short. The fix applies to any encoding that has a preamble, including detected UTF-16 and UTF-32 files, and the resumed reader still decodes with the configured encoding itself, so its fallbacks and any overridden decoder are kept. (#929)
 
 ### Documentation
 
