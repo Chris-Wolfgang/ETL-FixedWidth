@@ -663,16 +663,21 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             }
 
             Interlocked.Increment(ref _currentLineNumber);
+
+            // A line is all-or-nothing (#951): cancellation is observed once per item, at the top of
+            // the loop, and the writes of one line do not take the token. Passing it here let a
+            // cancellation between two chunks, before the line terminator, or during the writer's own
+            // buffer flush leave a truncated, uncounted line in the output.
 #if NET6_0_OR_GREATER
             foreach (var chunk in lineBuffer.GetChunks())
             {
-                await target.WriteAsync(chunk, token).ConfigureAwait(false);
+                await target.WriteAsync(chunk, CancellationToken.None).ConfigureAwait(false);
             }
 #else
             await target.WriteAsync(lineBuffer.ToString()).ConfigureAwait(false);
 #endif
 #if NET11_0_OR_GREATER
-            await target.WriteLineAsync(token).ConfigureAwait(false);
+            await target.WriteLineAsync(CancellationToken.None).ConfigureAwait(false);
 #else
             await target.WriteLineAsync().ConfigureAwait(false);
 #endif
