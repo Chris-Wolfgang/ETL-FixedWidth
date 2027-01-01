@@ -196,7 +196,7 @@ internal sealed class BinaryFieldDescriptor
     // True for the failures the codecs (PackedDecimal, BinaryInteger, FixedWidthConverter, Convert.ToXxx)
     // raise for bad data or an unrepresentable value. Layout and encoding errors (InvalidOperationException,
     // FieldOverflowException) are not wrapped.
-    // InvalidCastException: Convert.ChangeType from the decoded number to an enum property.
+    // InvalidCastException: Convert.ChangeType between types it has no conversion for (decimal to char).
     internal static bool IsCodecFailure(Exception ex)
         => ex is FormatException || ex is OverflowException || ex is ArgumentException || ex is InvalidCastException;
 
@@ -267,6 +267,15 @@ internal sealed class BinaryFieldDescriptor
                 $"fractional part and cannot be assigned to the integral type '{UnderlyingType.Name}'. Map the " +
                 $"field to a decimal or floating-point property, or declare Scale = 0."
             );
+        }
+
+        // Convert.ChangeType cannot produce an enum (it throws InvalidCastException for every source
+        // type), so convert to the enum's underlying integer type, which applies the same range check
+        // as for an integral property, and box that as the enum (#949).
+        if (UnderlyingType.IsEnum)
+        {
+            var number = Convert.ChangeType(value, Enum.GetUnderlyingType(UnderlyingType), CultureInfo.InvariantCulture);
+            return Enum.ToObject(UnderlyingType, number);
         }
 
         return Convert.ChangeType(value, UnderlyingType, CultureInfo.InvariantCulture);
