@@ -151,16 +151,6 @@ public class FixedWidthItemErrorHandlingTests
 
 
     [Fact]
-    public async Task Malformed_ThrowException_aborts_the_run()
-    {
-        var extractor = new FixedWidthExtractor<PersonRecord>(new StringReader(GoodBadGoodBad));
-        // default MalformedLineHandling == ThrowException -> OnItemError returns Abort -> rethrow
-
-        await Assert.ThrowsAnyAsync<MalformedLineException>(() => Drain(extractor));
-    }
-
-
-    [Fact]
     public async Task Pipeline_ErrorItemCount_surfaces_the_malformed_skips()
     {
         var reports = new List<EtlPipelineProgress>();

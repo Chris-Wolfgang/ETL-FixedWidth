@@ -496,7 +496,7 @@ public sealed class EtlPipelineFixedWidthExtensionsTests : IDisposable
 
 
     // ------------------------------------------------------------------
-    // Helpers
+    // Schema, error sink and byte-offset builder methods
     // ------------------------------------------------------------------
 
     [Fact]
