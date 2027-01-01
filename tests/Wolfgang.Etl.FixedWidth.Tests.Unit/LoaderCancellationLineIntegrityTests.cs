@@ -27,10 +27,9 @@ public sealed class LoaderCancellationLineIntegrityTests
 
     // Cancels the token source on its first write and, like the framework writers, refuses any
     // write that is handed a cancelled token.
-    private sealed class CancelOnFirstWriteWriter : TextWriter
+    private sealed class CancelOnFirstWriteWriter : StringWriter
     {
         private readonly CancellationTokenSource _source;
-        private readonly StringBuilder _written = new();
 
 
 
@@ -41,18 +40,10 @@ public sealed class LoaderCancellationLineIntegrityTests
 
 
 
-        public override Encoding Encoding => Encoding.UTF8;
-
-
-
-        public string Written => _written.ToString();
-
-
-
-        public override void Write(char value)
+        public override void Write(string? value)
         {
-            _written.Append(value);
             _source.Cancel();
+            base.Write(value);
         }
 
 
@@ -61,7 +52,15 @@ public sealed class LoaderCancellationLineIntegrityTests
         public override Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
             => cancellationToken.IsCancellationRequested
                 ? Task.FromCanceled(cancellationToken)
-                : base.WriteAsync(buffer, cancellationToken);
+                : WriteChunkAsync(buffer.ToString());
+
+
+
+        private Task WriteChunkAsync(string chunk)
+        {
+            Write(chunk);
+            return Task.CompletedTask;
+        }
 #endif
     }
 
@@ -134,7 +133,7 @@ public sealed class LoaderCancellationLineIntegrityTests
             () => loader.LoadAsync(Records(5), source.Token)
         );
 
-        Assert.Equal(new string('x', 40) + writer.NewLine, writer.Written);
+        Assert.Equal(new string('x', 40) + writer.NewLine, writer.ToString());
         Assert.Equal(1, loader.CurrentItemCount);
     }
 
