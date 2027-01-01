@@ -20,6 +20,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 
+## [0.17.0] - 2026-12-31
+
+### Added
+
+- `FixedWidthMultiRecordExtractorOptions` now carries `UnmatchedLineHandling`, `MalformedLineHandling`, `SkipBlankLines`, `HeaderLineCount`, `FieldDelimiter`, `ValueParser` and `OnError`. `FixedWidthDataReaderOptions` now carries `HeaderLineCount`, `SkipItemCount`, `MaximumItemCount`, `BlankLineHandling`, `MalformedLineHandling` and `FieldDelimiter`, and a new `FixedWidthDataReader(TextReader, FixedWidthDataReaderOptions?, ILogger?)` constructor takes them. The records reject a negative count or a null parser as soon as the value is set. The matching `init` properties on the two stages are now `[Obsolete]` and still work: a value set through one wins over the options record. (#914)
+
+### Fixed
+
+- Binary text fields whose encoding does not produce exactly the field's byte length now raise `FieldOverflowException` routed through `ErrorPolicy`, so a record can be skipped instead of aborting the load. (#868)
+- Disposing a `FixedWidthExtractor` that tracks byte offsets while it is still being enumerated now makes the next read throw `ObjectDisposedException`, as it already did without offset tracking, instead of returning lines still in the offset reader's buffer. (#944)
+- `FixedWidthExtractor<TRecord>` resumed at `StartByteOffset` now keeps a U+FEFF that begins the checkpoint line, as a run from the start does. The resumed reader used to skip it as a byte-order mark, so the line parsed one character short. The fix applies to any encoding that has a preamble, including detected UTF-16 and UTF-32 files, and the resumed reader still decodes with the configured encoding itself, so its fallbacks and any overridden decoder are kept. (#929)
+
+### Documentation
+
+- The `FixedWidthReport.CurrentLineNumber` docs now say what it counts in each stage: physical lines in the text extractors, lines written in the loader, a record position in the binary stages, and an item count in the transformer. (#915)
+
+### Internal
+
+- `PackageValidationBaselineVersion` advances to 0.16.0 now that the release is on the NuGet CDN, so the next release validates its API surface against what actually shipped. The 45 `CompatibilitySuppressions.xml` entries, all CP0006 for the builder-interface members 0.16.0 added, compared against 0.15.0 and are unnecessary against 0.16.0, so the file is removed. (#921)
+- The fluent path-source extractor builder creates its extractor through internal factories, so tests can check that it releases the file it opened when the extractor cannot be created. (#938)
+- Remove null checks from the sealed `FixedWidthBinaryLoader` and `FixedWidthTransformer` workers that could never fire, because the base class rejects a null source first. (#939)
+- Removes code that mutation testing could never tell apart from its replacement (#920). The `Expression` trees behind the field accessors and the transformer mapper no longer name their parameters. Packed-decimal encoding builds each byte directly instead of clearing the field and OR-ing nibbles in, formats the digits without a redundant `F0`, and decoding always divides by the scale power. Padding writes use `Math.Min` for chunk sizes, and the byte-counting line reader drops a disposal check that its public read methods already make. Behaviour is unchanged. (#920)
+- Remove the private-constructor "exactly one source" guards that could never fire, and a redundant early dispose of the extractor's first reader when it resumes from `StartByteOffset`. (#943)
+
 ## [0.16.0] - 2026-12-26
 
 ### Breaking changes

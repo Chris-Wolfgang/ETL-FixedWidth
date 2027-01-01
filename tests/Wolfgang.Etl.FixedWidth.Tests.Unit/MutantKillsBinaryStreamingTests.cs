@@ -101,7 +101,8 @@ public sealed class MutantKillsBinaryStreamingTests
     [Fact]
     public async Task Extraction_does_not_resume_on_the_callers_synchronization_context()
     {
-        using var stream = new ControlledStream(TwoRecords) { AsyncRead = true };
+        var gate = new Gate();
+        using var stream = new ControlledStream(TwoRecords) { AsyncRead = true, Gate = gate };
         using var extractor = new FixedWidthBinaryExtractor<Pair>(stream);
 
         var posts = await CountPostsAsync
@@ -111,7 +112,8 @@ public sealed class MutantKillsBinaryStreamingTests
                 await foreach (var _ in extractor.ExtractAsync(CancellationToken.None).ConfigureAwait(false))
                 {
                 }
-            }
+            },
+            gate
         );
 
         Assert.Equal(0, posts);
@@ -219,15 +221,17 @@ public sealed class MutantKillsBinaryStreamingTests
         bool asyncFlush
     )
     {
-        using var stream = new ControlledStream { AsyncWrite = asyncWrite, AsyncFlush = asyncFlush };
+        var gate = new Gate();
+        using var stream = new ControlledStream { AsyncWrite = asyncWrite, AsyncFlush = asyncFlush, Gate = gate };
         using var loader = new FixedWidthBinaryLoader<Pair>(stream);
         var records = new[] { new Pair { Id = 1, Code = "AA" } };
 
         var posts = await CountPostsAsync
         (
             async () => await loader
-                .LoadAsync(asyncSource ? DelayedAsync(records) : records.ToAsyncEnumerable(), CancellationToken.None)
-                .ConfigureAwait(false)
+                .LoadAsync(asyncSource ? GatedAsync(records, gate) : records.ToAsyncEnumerable(), CancellationToken.None)
+                .ConfigureAwait(false),
+            gate
         );
 
         Assert.Equal(0, posts);
@@ -238,7 +242,8 @@ public sealed class MutantKillsBinaryStreamingTests
     [Fact]
     public async Task The_gate_does_not_resume_on_the_callers_context_after_pulling_an_item()
     {
-        var source = new SlowSource(1);
+        var gate = new Gate();
+        var source = new SlowSource(1, gate);
 
         var posts = await CountPostsAsync
         (
@@ -247,7 +252,8 @@ public sealed class MutantKillsBinaryStreamingTests
                 await foreach (var _ in source.WhileAsync(() => true).ConfigureAwait(false))
                 {
                 }
-            }
+            },
+            gate
         );
 
         Assert.Equal(0, posts);
@@ -258,7 +264,8 @@ public sealed class MutantKillsBinaryStreamingTests
     [Fact]
     public async Task The_gate_does_not_resume_on_the_callers_context_after_disposing_the_source()
     {
-        var source = new SlowSource(1);
+        var gate = new Gate();
+        var source = new SlowSource(1, gate);
 
         var posts = await CountPostsAsync
         (
@@ -267,7 +274,8 @@ public sealed class MutantKillsBinaryStreamingTests
                 await foreach (var _ in source.WhileAsync(() => false).ConfigureAwait(false))
                 {
                 }
-            }
+            },
+            gate
         );
 
         Assert.Equal(0, posts);
@@ -318,9 +326,12 @@ public sealed class MutantKillsBinaryStreamingTests
 
 
 
-    // Runs the synchronous part of action with a counting SynchronizationContext installed and
-    // returns how many continuations were posted back to it.
-    private static async Task<int> CountPostsAsync(Func<Task> action)
+    // Runs the synchronous part of action with a counting SynchronizationContext installed, restores
+    // the caller's context, then opens the gate that holds the test double's first await pending, and
+    // returns how many continuations were posted back to the counting context. Holding that await
+    // until the context is restored makes sure the code under test really suspends at it, so a
+    // missing ConfigureAwait(false) always shows up as a post.
+    private static async Task<int> CountPostsAsync(Func<Task> action, Gate gate)
     {
         var context = new CountingSynchronizationContext();
         var previous = SynchronizationContext.Current;
@@ -336,6 +347,7 @@ public sealed class MutantKillsBinaryStreamingTests
             SynchronizationContext.SetSynchronizationContext(previous);
         }
 
+        gate.Open();
         await task.ConfigureAwait(false);
 
         return context.Posts;
@@ -353,11 +365,11 @@ public sealed class MutantKillsBinaryStreamingTests
 
 
 
-    private static async IAsyncEnumerable<T> DelayedAsync<T>(IEnumerable<T> items)
+    private static async IAsyncEnumerable<T> GatedAsync<T>(IEnumerable<T> items, Gate gate)
     {
         foreach (var item in items)
         {
-            await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+            await gate.WaitAsync().ConfigureAwait(false);
             yield return item;
         }
     }
@@ -378,8 +390,34 @@ public sealed class MutantKillsBinaryStreamingTests
         public override void Post(SendOrPostCallback d, object? state)
         {
             Interlocked.Increment(ref _posts);
-            base.Post(d, state);
+            ThreadPool.QueueUserWorkItem(d.Invoke, state);
         }
+    }
+
+
+
+    // Holds the awaits of a test double pending until Open is called. Continuations run asynchronously,
+    // so opening the gate never runs the code under test inline on the caller's thread.
+    private sealed class Gate
+    {
+        private readonly TaskCompletionSource<bool> _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+
+
+        public static Gate Opened()
+        {
+            var gate = new Gate();
+            gate.Open();
+            return gate;
+        }
+
+
+
+        public Task WaitAsync() => _open.Task;
+
+
+
+        public void Open() => _open.TrySetResult(true);
     }
 
 
@@ -414,6 +452,11 @@ public sealed class MutantKillsBinaryStreamingTests
 
 
 
+        // Async reads, writes and flushes wait for this gate; the default one is already open.
+        public Gate Gate { get; set; } = Gate.Opened();
+
+
+
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
             if (count == 0)
@@ -423,7 +466,7 @@ public sealed class MutantKillsBinaryStreamingTests
 
             if (AsyncRead)
             {
-                await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+                await Gate.WaitAsync().ConfigureAwait(false);
             }
 
             return await base.ReadAsync(buffer, offset, count, CancellationToken.None).ConfigureAwait(false);
@@ -435,7 +478,7 @@ public sealed class MutantKillsBinaryStreamingTests
         {
             if (AsyncWrite)
             {
-                await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+                await Gate.WaitAsync().ConfigureAwait(false);
             }
 
             await base.WriteAsync(buffer, offset, count, CancellationToken.None).ConfigureAwait(false);
@@ -447,7 +490,7 @@ public sealed class MutantKillsBinaryStreamingTests
         {
             if (AsyncFlush)
             {
-                await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+                await Gate.WaitAsync().ConfigureAwait(false);
             }
 
             await base.FlushAsync(CancellationToken.None).ConfigureAwait(false);
@@ -456,14 +499,19 @@ public sealed class MutantKillsBinaryStreamingTests
 
 
 
-    // A source whose MoveNextAsync and DisposeAsync both complete asynchronously.
+    // A source whose MoveNextAsync and DisposeAsync both wait for a gate.
     private sealed class SlowSource : IAsyncEnumerable<int>
     {
         private readonly int _count;
+        private readonly Gate _gate;
 
 
 
-        public SlowSource(int count) => _count = count;
+        public SlowSource(int count, Gate gate)
+        {
+            _count = count;
+            _gate = gate;
+        }
 
 
 
@@ -492,7 +540,7 @@ public sealed class MutantKillsBinaryStreamingTests
 
             public async ValueTask<bool> MoveNextAsync()
             {
-                await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+                await _owner._gate.WaitAsync().ConfigureAwait(false);
                 _next++;
                 return _next < _owner._count;
             }
@@ -501,7 +549,7 @@ public sealed class MutantKillsBinaryStreamingTests
 
             public async ValueTask DisposeAsync()
             {
-                await Task.Delay(1, CancellationToken.None).ConfigureAwait(false);
+                await _owner._gate.WaitAsync().ConfigureAwait(false);
                 _owner.DisposeCalls++;
             }
         }

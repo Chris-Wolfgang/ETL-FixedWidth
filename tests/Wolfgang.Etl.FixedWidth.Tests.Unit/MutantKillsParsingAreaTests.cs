@@ -46,12 +46,14 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class InheritedGetterDerived : InheritedBase
     {
     }
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private sealed class InheritedSetterDerived : InheritedBase
     {
     }
@@ -78,6 +80,7 @@ public class MutantKillsParsingAreaTests
 
 
 
+    [ExcludeFromCodeCoverage] // test POCO
     private class FactorySentinelHost
     {
     }

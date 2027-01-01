@@ -41,6 +41,69 @@ public sealed class ResumeByteOrderMarkTests
 
 
 
+    /// <summary>A BOM-emitting UTF-8 encoding whose decoder upper-cases what it decodes.</summary>
+    [ExcludeFromCodeCoverage]
+    private sealed class UpperCasingUtf8Encoding : UTF8Encoding
+    {
+        public UpperCasingUtf8Encoding()
+            : base(encoderShouldEmitUTF8Identifier: true)
+        {
+        }
+
+
+
+        public override Decoder GetDecoder() => new UpperCasingDecoder(base.GetDecoder());
+    }
+
+
+
+    [ExcludeFromCodeCoverage]
+    private sealed class UpperCasingDecoder : Decoder
+    {
+        private readonly Decoder _inner;
+
+
+
+        public UpperCasingDecoder(Decoder inner)
+        {
+            _inner = inner;
+        }
+
+
+
+        public override int GetCharCount(byte[] bytes, int index, int count)
+            => _inner.GetCharCount(bytes, index, count);
+
+
+
+        public override int GetCharCount(byte[] bytes, int index, int count, bool flush)
+            => _inner.GetCharCount(bytes, index, count, flush);
+
+
+
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex)
+            => GetChars(bytes, byteIndex, byteCount, chars, charIndex, flush: false);
+
+
+
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex, bool flush)
+        {
+            var written = _inner.GetChars(bytes, byteIndex, byteCount, chars, charIndex, flush);
+            for (var i = charIndex; i < charIndex + written; i++)
+            {
+                chars[i] = char.ToUpperInvariant(chars[i]);
+            }
+
+            return written;
+        }
+
+
+
+        public override void Reset() => _inner.Reset();
+    }
+
+
+
     public static TheoryData<string> FileEncodings => new()
     {
         "utf-8 without BOM",
@@ -137,6 +200,42 @@ public sealed class ResumeByteOrderMarkTests
 
         Assert.Equal(new[] { "AAAA", "BBBB" }, fromStart.Select(r => r.Code));
         Assert.Equal("BBBB", Assert.Single(resumed).Code);
+        Assert.Equal(bytes.Length, endOffset);
+    }
+
+
+
+    [Fact]
+    public async Task A_resumed_run_decodes_with_the_configured_encodings_own_decoder()
+    {
+        // The configured encoding is a UTF-8 subclass with a byte-order mark and its own decoder. The
+        // resumed reader must still decode with that decoder, not with a stock UTF-8 one.
+        var encoding = new UpperCasingUtf8Encoding();
+        var bytes = Encoding.ASCII.GetBytes("aaaa\nbbbb\n");
+
+        var (fromStart, _) = await ExtractAsync(bytes, encoding, startByteOffset: 0);
+        var (resumed, endOffset) = await ExtractAsync(bytes, encoding, startByteOffset: 5);
+
+        Assert.Equal(new[] { "AAAA", "BBBB" }, fromStart.Select(r => r.Code));
+        Assert.Equal("BBBB", Assert.Single(resumed).Code);
+        Assert.Equal(bytes.Length, endOffset);
+    }
+
+
+
+    [Fact]
+    public async Task A_resumed_run_keeps_a_checkpoint_line_that_begins_with_a_non_Unicode_preamble()
+    {
+        // The checkpoint line starts with the encoding's one-byte preamble. It is text, as it is in a run
+        // from the start, so the resumed reader must not skip it.
+        var encoding = new HashPreambleAsciiEncoding();
+        var bytes = Encoding.ASCII.GetBytes("AAAA\n#BBB\n");
+
+        var (fromStart, _) = await ExtractAsync(bytes, encoding, startByteOffset: 0);
+        var (resumed, endOffset) = await ExtractAsync(bytes, encoding, startByteOffset: 5);
+
+        Assert.Equal("#BBB", fromStart[1].Code);
+        Assert.Equal(fromStart[1].Code, Assert.Single(resumed).Code);
         Assert.Equal(bytes.Length, endOffset);
     }
 }
