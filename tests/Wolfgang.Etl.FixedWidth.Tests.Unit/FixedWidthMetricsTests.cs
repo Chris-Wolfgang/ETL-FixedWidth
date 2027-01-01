@@ -164,6 +164,10 @@ public sealed class FixedWidthMetricsTests
     [Fact]
     public void Instruments_publish_their_units_and_descriptions()
     {
+        // The meter and its instruments are created on first use of FixedWidthMetrics. Touch it so they
+        // exist before the listener starts, whether or not another test has run an extract or load yet.
+        Assert.NotNull(FixedWidthMetrics.ItemsExtracted);
+
         var published = new Dictionary<string, (string? Unit, string? Description)>(StringComparer.Ordinal);
         using var listener = new MeterListener
         {
