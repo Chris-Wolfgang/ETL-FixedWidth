@@ -115,15 +115,16 @@ public sealed class BinaryEnumFieldTests
     [Fact]
     public async Task A_number_outside_the_enums_underlying_type_is_a_conversion_failure()
     {
-        // 0x012C = 300, which does not fit the byte that backs Grade.
-        using var extractor = new FixedWidthBinaryExtractor<ByteEnumRow>(new MemoryStream(new byte[] { 0x01, 0x2C }), options: null);
+        // Record 1 is 1 (Grade.Low). Record 2 is 0x012C = 300, which does not fit the byte that backs Grade.
+        using var extractor = new FixedWidthBinaryExtractor<ByteEnumRow>(new MemoryStream(new byte[] { 0x00, 0x01, 0x01, 0x2C }), options: null);
+        await using var records = extractor
+            .ExtractAsync(CancellationToken.None)
+            .GetAsyncEnumerator();
 
-        var ex = await Assert.ThrowsAsync<FieldConversionException>
-        (
-            async () => await extractor
-                .ExtractAsync(CancellationToken.None)
-                .ToListAsync()
-        );
+        Assert.True(await records.MoveNextAsync());
+        Assert.Equal(Grade.Low, records.Current.Grade);
+
+        var ex = await Assert.ThrowsAsync<FieldConversionException>(async () => await records.MoveNextAsync());
 
         Assert.IsType<OverflowException>(ex.InnerException);
     }
@@ -133,15 +134,16 @@ public sealed class BinaryEnumFieldTests
     [Fact]
     public async Task A_fractional_packed_value_is_not_rounded_into_an_enum()
     {
-        // 0x01, 0x5C = +15 with Scale = 1, so 1.5.
-        using var extractor = new FixedWidthBinaryExtractor<ScaledEnumRow>(new MemoryStream(new byte[] { 0x01, 0x5C }), options: null);
+        // Scale = 1. Record 1 is 0x01, 0x0C = +10, so 1.0 (Status.Active). Record 2 is 0x01, 0x5C = +15, so 1.5.
+        using var extractor = new FixedWidthBinaryExtractor<ScaledEnumRow>(new MemoryStream(new byte[] { 0x01, 0x0C, 0x01, 0x5C }), options: null);
+        await using var records = extractor
+            .ExtractAsync(CancellationToken.None)
+            .GetAsyncEnumerator();
 
-        var ex = await Assert.ThrowsAsync<FieldConversionException>
-        (
-            async () => await extractor
-                .ExtractAsync(CancellationToken.None)
-                .ToListAsync()
-        );
+        Assert.True(await records.MoveNextAsync());
+        Assert.Equal(Status.Active, records.Current.Status);
+
+        var ex = await Assert.ThrowsAsync<FieldConversionException>(async () => await records.MoveNextAsync());
 
         Assert.IsType<OverflowException>(ex.InnerException);
     }
