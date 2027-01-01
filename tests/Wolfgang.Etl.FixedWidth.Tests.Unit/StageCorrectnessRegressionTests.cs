@@ -190,12 +190,13 @@ public sealed class StageCorrectnessRegressionTests
 
 
     [Fact]
-    public async Task A_binary_value_that_does_not_convert_to_an_enum_is_routed_as_a_field_error()
+    public async Task A_decoded_number_with_no_conversion_to_the_property_type_is_routed_as_a_field_error()
     {
-        // 4-byte big-endian 1 -> Convert.ChangeType(long, enum) throws InvalidCastException.
-        using var extractor = new FixedWidthBinaryExtractor<BinaryEnum>
+        // Packed +12 -> Convert.ChangeType(decimal, char) throws InvalidCastException. (An enum
+        // property used to fail the same way; it converts since #949.)
+        using var extractor = new FixedWidthBinaryExtractor<PackedChar>
         (
-            new MemoryStream(new byte[] { 0, 0, 0, 1 }),
+            new MemoryStream(new byte[] { 0x01, 0x2C }),
             new FixedWidthBinaryExtractorOptions { ErrorPolicy = static _ => Wolfgang.Etl.Abstractions.ItemErrorAction.Skip }
         );
 
@@ -375,17 +376,10 @@ public sealed class StageCorrectnessRegressionTests
 
 
 
-    public enum Colour
-    {
-        None,
-    }
-
-
-
     [ExcludeFromCodeCoverage] // test POCO
-    public sealed record BinaryEnum
+    public sealed record PackedChar
     {
-        [FixedWidthBinaryField(0, 4, BinaryFieldType.Binary)]
-        public Colour Shade { get; set; }
+        [FixedWidthBinaryField(0, 2, BinaryFieldType.PackedDecimal)]
+        public char Letter { get; set; }
     }
 }

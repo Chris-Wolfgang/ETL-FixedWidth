@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using Wolfgang.Etl.FixedWidth;
 using Xunit;
@@ -188,10 +189,24 @@ public class DocExampleApiReferenceTests
 
 
 
-    // new FixedWidthExtractor<T>(...) { Prop = ... } / new FixedWidthLoader<T>(...) { Prop = ... }
-    private static readonly Regex StageObjectInitializer = new
+    // Every stage type that still carries [Obsolete] settings, by the name a snippet constructs it with.
+    private static readonly Dictionary<string, Type> StageTypes = new(StringComparer.Ordinal)
+    {
+        ["FixedWidthExtractor"] = typeof(FixedWidthExtractor<>),
+        ["FixedWidthLoader"] = typeof(FixedWidthLoader<>),
+        ["FixedWidthDataReader"] = typeof(FixedWidthDataReader<>),
+        ["FixedWidthMultiRecordExtractor"] = typeof(FixedWidthMultiRecordExtractor),
+        ["FixedWidthBinaryExtractor"] = typeof(FixedWidthBinaryExtractor<>),
+        ["FixedWidthBinaryLoader"] = typeof(FixedWidthBinaryLoader<>),
+    };
+
+
+
+    // `new <Stage>` - the generic arguments, the constructor arguments and the object initializer that may
+    // follow are walked by InitializerBody, because a regex cannot match their nested brackets.
+    private static readonly Regex StageConstruction = new
     (
-        @"new\s+(?<type>FixedWidthExtractor|FixedWidthLoader)<[^>]+>\s*\([^;{]*?\)\s*\{(?<body>[^}]*)\}",
+        @"new\s+(?<type>FixedWidthMultiRecordExtractor|FixedWidthBinaryExtractor|FixedWidthBinaryLoader|FixedWidthDataReader|FixedWidthExtractor|FixedWidthLoader)\b",
         RegexOptions.Compiled
     );
 
@@ -206,20 +221,90 @@ public class DocExampleApiReferenceTests
 
 
 
+    // The index just past the bracket that closes the one at `index`, or the end of the text when it never
+    // closes. Text directly inside the bracket pair - not inside a nested pair - is appended to `topLevel`.
+    private static int SkipBalanced(string text, int index, char open, char close, StringBuilder? topLevel)
+    {
+        var depth = 0;
+        for (; index < text.Length; index++)
+        {
+            var c = text[index];
+            if (c == open)
+            {
+                depth++;
+            }
+            else if (c == close)
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return index + 1;
+                }
+            }
+            else if (depth == 1)
+            {
+                topLevel?.Append(c);
+            }
+        }
+
+        return index;
+    }
+
+
+
+    private static int SkipWhitespace(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+
+
+    // The top-level text of the object initializer of a constructor call whose type name ends at `index`:
+    // optional generic arguments, the argument list, then `{ ... }`. Empty when the call has no initializer.
+    private static string InitializerBody(string text, int index)
+    {
+        index = SkipWhitespace(text, index);
+        if (index < text.Length && text[index] == '<')
+        {
+            index = SkipWhitespace(text, SkipBalanced(text, index, '<', '>', null));
+        }
+
+        if (index >= text.Length || text[index] != '(')
+        {
+            return string.Empty;
+        }
+
+        index = SkipWhitespace(text, SkipBalanced(text, index, '(', ')', null));
+        if (index >= text.Length || text[index] != '{')
+        {
+            return string.Empty;
+        }
+
+        var body = new StringBuilder();
+        SkipBalanced(text, index, '{', '}', body);
+
+        return body.ToString();
+    }
+
+
+
     private static IEnumerable<string> ObsoleteSetterInitializers(string text)
     {
         // An indexed loop (rather than .Cast<Match>() / .OfType<Match>() or a typed foreach) compiles without
         // warnings on every target framework: MatchCollection is only IEnumerable<Match> on modern TFMs
         // (InspectCode, which analyses one, reports either LINQ call as redundant), and on older ones a
         // typed foreach converts a possibly-null object to Match (CS8600).
-        var matches = StageObjectInitializer.Matches(text);
+        var matches = StageConstruction.Matches(text);
         for (var i = 0; i < matches.Count; i++)
         {
             var m = matches[i];
-            var type = string.Equals(m.Groups["type"].Value, "FixedWidthExtractor", StringComparison.Ordinal)
-                ? typeof(FixedWidthExtractor<>)
-                : typeof(FixedWidthLoader<>);
-            var members = InitializerMember.Matches(m.Groups["body"].Value);
+            var type = StageTypes[m.Groups["type"].Value];
+            var members = InitializerMember.Matches(InitializerBody(text, m.Index + m.Length));
             for (var j = 0; j < members.Count; j++)
             {
                 var property = members[j].Groups["prop"].Value;
@@ -231,6 +316,44 @@ public class DocExampleApiReferenceTests
                 }
             }
         }
+    }
+
+
+
+    [Theory]
+    [InlineData("new FixedWidthDataReader<Person>(reader) { HeaderLineCount = 1 }", "FixedWidthDataReader.HeaderLineCount")]
+    [InlineData("new FixedWidthMultiRecordExtractor(reader) { SkipBlankLines = false }", "FixedWidthMultiRecordExtractor.SkipBlankLines")]
+    [InlineData("new FixedWidthBinaryExtractor<Person>(stream) { Encoding = Encoding.UTF8 }", "FixedWidthBinaryExtractor.Encoding")]
+    [InlineData("new FixedWidthBinaryLoader<Person>(stream) { Encoding = Encoding.UTF8 }", "FixedWidthBinaryLoader.Encoding")]
+    [InlineData("new FixedWidthLoader<Person>(stream) { WriteHeader = true }", "FixedWidthLoader.WriteHeader")]
+    public void ObsoleteSetterInitializers_reports_a_deprecated_setter_on_every_stage_type(string snippet, string expected)
+    {
+        Assert.Equal(new[] { expected }, ObsoleteSetterInitializers(snippet).ToArray());
+    }
+
+
+
+    [Theory]
+    [InlineData("new FixedWidthExtractor<Record>(stream, new Settings { Limit = 1 }) { TrackByteOffset = true }")]
+    [InlineData("new FixedWidthExtractor<KeyValuePair<string, int>>(stream) { TrackByteOffset = true }")]
+    [InlineData("new FixedWidthExtractor<Record>\n(\n    stream\n)\n{\n    TrackByteOffset = true,\n}")]
+    public void ObsoleteSetterInitializers_reports_the_setter_when_the_call_nests_brackets_or_spans_lines(string snippet)
+    {
+        Assert.Equal(new[] { "FixedWidthExtractor.TrackByteOffset" }, ObsoleteSetterInitializers(snippet).ToArray());
+    }
+
+
+
+    [Theory]
+    [InlineData("new FixedWidthExtractor<Record>(stream);")]
+    [InlineData("new FixedWidthExtractor<Record>(stream, new FixedWidthExtractorStreamOptions { TrackByteOffset = true });")]
+    [InlineData("new FixedWidthLoader<Record>(stream) { Tag = new Settings { WriteHeader = true } }")]
+    [InlineData("typeof(FixedWidthExtractor<Record>); var x = new FixedWidthExtractor<Record>")]
+    [InlineData("new FixedWidthExtractor<Record>(stream")]
+    [InlineData("new FixedWidthMultiRecordExtractor")]
+    public void ObsoleteSetterInitializers_reports_nothing_when_the_stage_has_no_initializer_of_its_own(string snippet)
+    {
+        Assert.Empty(ObsoleteSetterInitializers(snippet));
     }
 
 

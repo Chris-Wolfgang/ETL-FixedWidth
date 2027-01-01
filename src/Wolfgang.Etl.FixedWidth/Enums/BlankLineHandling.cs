@@ -12,8 +12,9 @@ public enum BlankLineHandling
     ThrowException = 0,
 
     /// <summary>
-    /// Blank lines are invisible to all counting logic — they do not count toward
+    /// Blank lines are skipped and are not items — they do not count toward
     /// <c>SkipItemCount</c>, <c>MaximumItemCount</c>, or <c>CurrentSkippedItemCount</c>.
+    /// Each one is counted in <c>CurrentFilteredLineCount</c>.
     /// Processing continues with the next line.
     /// </summary>
     Skip = 1,
