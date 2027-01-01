@@ -128,7 +128,7 @@ internal static class PackedDecimal
         {
             throw new OverflowException
             (
-                $"Value '{value}' needs {digits.Length} digits but the {destination.Length}-byte packed-decimal field holds only {maxDigits}."
+                $"Value '{value.ToString(CultureInfo.InvariantCulture)}' needs {digits.Length} digits but the {destination.Length}-byte packed-decimal field holds only {maxDigits}."
             );
         }
 
