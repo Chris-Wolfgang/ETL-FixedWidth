@@ -540,7 +540,7 @@ public sealed class FixedWidthMultiRecordExtractorTests
 
 
     [Fact]
-    public async Task Encoding_property_decodes_the_stream_with_a_non_default_encoding()
+    public async Task The_Encoding_option_decodes_the_stream_with_a_non_default_encoding()
     {
         // 0xE9 is 'é' in Latin-1 but an invalid lead byte under the default UTF-8.
         var latin1 = Encoding.GetEncoding("ISO-8859-1");

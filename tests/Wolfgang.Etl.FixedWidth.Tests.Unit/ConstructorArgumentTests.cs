@@ -495,13 +495,24 @@ public class ConstructorArgumentTests
 
 
     [Fact]
-    public void ObsoleteConstructors_when_given_logger_and_encoding_construct()
+    public async Task ObsoleteConstructors_when_given_logger_and_encoding_use_that_encoding()
     {
-        using var extractor = new FixedWidthExtractor<PersonRecord>(NewStream(), new SpyLogger<FixedWidthExtractor<PersonRecord>>(), Encoding.UTF8);
-        using var loader = new FixedWidthLoader<PersonRecord>(NewStream(), new SpyLogger<FixedWidthLoader<PersonRecord>>(), Encoding.UTF8);
+        var person = new PersonRecord { FirstName = "Alice", LastName = "Smith", Age = 30 };
+        using var target = NewStream();
 
-        Assert.NotNull(extractor);
-        Assert.NotNull(loader);
+        using (var loader = new FixedWidthLoader<PersonRecord>(target, new SpyLogger<FixedWidthLoader<PersonRecord>>(), Encoding.Unicode))
+        {
+            await loader.LoadAsync(ToAsync(person));
+        }
+
+        // UTF-16LE writes a zero high byte after each ASCII character, which UTF-8 never does.
+        var bytes = target.ToArray();
+        Assert.Contains((byte)0, bytes);
+
+        using var extractor = new FixedWidthExtractor<PersonRecord>(new MemoryStream(bytes), new SpyLogger<FixedWidthExtractor<PersonRecord>>(), Encoding.Unicode);
+        var records = await ToListAsync(extractor.ExtractAsync(System.Threading.CancellationToken.None));
+
+        Assert.Equal(person, Assert.Single(records));
     }
 
 #pragma warning restore CS0618

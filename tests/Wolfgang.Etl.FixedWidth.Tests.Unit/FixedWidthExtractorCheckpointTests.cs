@@ -397,7 +397,7 @@ public sealed class FixedWidthExtractorCheckpointTests
             }
         }
 
-        Assert.Equal(10, checkpoint);   // "émA00001\n" = 9 bytes content + 1 for the extra byte of 'é' ... = 10
+        Assert.Equal(10, checkpoint);   // "émA00001\n" is 9 characters; 'é' takes 2 bytes in UTF-8, so the line ends at byte 10
 
         using var resumed = new FixedWidthExtractor<Rec>(new MemoryStream(bytes), new FixedWidthExtractorStreamOptions<Rec>
         {
