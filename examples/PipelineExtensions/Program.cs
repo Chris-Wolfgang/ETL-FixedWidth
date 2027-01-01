@@ -4,7 +4,7 @@
 //
 // This example demonstrates the class-named fixed-width source factories and
 // sink terminators that hang off the generic EtlPipeline fluent chain
-// (issue #253, requires Wolfgang.Etl.Abstractions 0.16.0):
+// (issue #253; EtlPipeline was introduced in Wolfgang.Etl.Abstractions 0.16.0):
 //
 //   EtlPipeline.Create()
 //       .FixedWidthExtractor<T>(path | stream | reader | extractor)
@@ -23,7 +23,8 @@
 //     terminators as extension methods on the pipeline
 //   - Inline Through stages (a stream-to-stream transform supplied as a
 //     delegate — no dependency on the Wolfgang.Etl.Transformers operators)
-//   - Fluent configuration that maps 1:1 to the extractor/loader properties
+//   - Fluent configuration that maps 1:1 to the settings of the extractor/loader
+//     options records
 //   - Resource ownership: path-based factories own and dispose the files they
 //     open; caller-supplied readers/writers are left open
 // ---------------------------------------------------------------------------
@@ -72,8 +73,9 @@ Console.WriteLine();
 //
 // Read a headerless, pure fixed-width source and write a human-readable table:
 // a header row, a '-' separator line under it, and " | " between every field.
-// Each setter maps 1:1 to a property on FixedWidthExtractor<T> /
-// FixedWidthLoader<T>; the first pipeline operator materializes the extractor.
+// Each builder method maps 1:1 to the same-named setting of
+// FixedWidthExtractorOptions<T> / FixedWidthLoaderOptions; the first pipeline
+// operator materializes the extractor.
 // ===========================================================================
 
 var plainReader = new StringReader
