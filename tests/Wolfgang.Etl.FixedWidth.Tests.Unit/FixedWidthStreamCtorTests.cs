@@ -36,17 +36,20 @@ public class FixedWidthExtractorStreamCtorTests
 
 
     [Fact]
-    public void Constructor_TextReader_Logger_when_logger_is_null_uses_NullLogger()
+    public async Task Constructor_TextReader_Logger_when_logger_is_null_uses_NullLogger()
     {
         // logger is now an optional trailing parameter: null means "no logging"
         // (NullLogger.Instance) rather than an argument error.
-        var sut = new FixedWidthExtractor<PersonRecord>
+        using var sut = new FixedWidthExtractor<PersonRecord>
         (
             new StringReader(PersonLine),
             logger: null
         );
 
-        Assert.NotNull(sut);
+        // Run it: the stage logs as it works, so a stored null logger would throw here.
+        var results = await sut.ExtractAsync().ToListAsync();
+
+        Assert.Equal("John", Assert.Single(results).FirstName);
     }
 
 
@@ -74,20 +77,23 @@ public class FixedWidthExtractorStreamCtorTests
 
 
     [Fact]
-    public void Constructor_Stream_Options_Logger_when_logger_is_null_uses_NullLogger()
+    public async Task Constructor_Stream_Options_Logger_when_logger_is_null_uses_NullLogger()
     {
         using var stream = ToStream(PersonLine);
 
         // Unambiguous because this is the only Stream overload whose second parameter takes an
         // options record; the two [Obsolete] Stream overloads take a required Encoding instead.
-        var sut = new FixedWidthExtractor<PersonRecord>
+        using var sut = new FixedWidthExtractor<PersonRecord>
         (
             stream,
             new FixedWidthExtractorStreamOptions<PersonRecord> { Encoding = Encoding.UTF8 },
             logger: null
         );
 
-        Assert.NotNull(sut);
+        // Run it: the stage logs as it works, so a stored null logger would throw here.
+        var results = await sut.ExtractAsync().ToListAsync();
+
+        Assert.Equal("John", Assert.Single(results).FirstName);
     }
 
 
@@ -170,36 +176,55 @@ public class FixedWidthLoaderStreamCtorTests
 
 
     [Fact]
-    public void Constructor_TextWriter_Logger_when_logger_is_null_uses_NullLogger()
+    public async Task Constructor_TextWriter_Logger_when_logger_is_null_uses_NullLogger()
     {
         // logger is now an optional trailing parameter: null means "no logging"
         // (NullLogger.Instance) rather than an argument error.
-        var sut = new FixedWidthLoader<PersonRecord>
+        using var writer = new StringWriter();
+        using var sut = new FixedWidthLoader<PersonRecord>
         (
-            new StringWriter(),
+            writer,
             logger: null
         );
 
-        Assert.NotNull(sut);
+        // Run it: the stage logs as it works, so a stored null logger would throw here.
+        await sut.LoadAsync
+        (
+            new[]
+            {
+                new PersonRecord { FirstName = "John", LastName = "Smith", Age = 42 },
+            }.ToAsyncEnumerable()
+        );
+
+        Assert.StartsWith("John      Smith     042", writer.ToString(), StringComparison.Ordinal);
     }
 
 
 
     [Fact]
-    public void Constructor_Stream_Options_Logger_when_logger_is_null_uses_NullLogger()
+    public async Task Constructor_Stream_Options_Logger_when_logger_is_null_uses_NullLogger()
     {
         using var stream = new MemoryStream();
 
         // Unambiguous because this is the only Stream overload whose second parameter takes an
         // options record; the two [Obsolete] Stream overloads take a required Encoding instead.
-        var sut = new FixedWidthLoader<PersonRecord>
+        using var sut = new FixedWidthLoader<PersonRecord>
         (
             stream,
-            new FixedWidthLoaderStreamOptions { Encoding = Encoding.UTF8 },
+            new FixedWidthLoaderStreamOptions { Encoding = new UTF8Encoding(false) },
             logger: null
         );
 
-        Assert.NotNull(sut);
+        // Run it: the stage logs as it works, so a stored null logger would throw here.
+        await sut.LoadAsync
+        (
+            new[]
+            {
+                new PersonRecord { FirstName = "John", LastName = "Smith", Age = 42 },
+            }.ToAsyncEnumerable()
+        );
+
+        Assert.StartsWith("John      Smith     042", Encoding.UTF8.GetString(stream.ToArray()), StringComparison.Ordinal);
     }
 
 
