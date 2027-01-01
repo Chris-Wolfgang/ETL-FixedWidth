@@ -664,10 +664,12 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
 
             Interlocked.Increment(ref _currentLineNumber);
 
-            // A line is all-or-nothing (#951): cancellation is observed once per item, at the top of
+            // Cancellation never splits a line (#951): it is observed once per item, at the top of
             // the loop, and the writes of one line do not take the token. Passing it here let a
             // cancellation between two chunks, before the line terminator, or during the writer's own
-            // buffer flush leave a truncated, uncounted line in the output.
+            // buffer flush leave a truncated, uncounted line in the output. The cost is that a cancel
+            // waits for the line being written, so a write stalled in the sink is not interrupted.
+            // A write that fails for another reason (an IOException, say) can still leave a partial line.
 #if NET6_0_OR_GREATER
             foreach (var chunk in lineBuffer.GetChunks())
             {
