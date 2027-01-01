@@ -663,16 +663,23 @@ public class FixedWidthLoader<[DynamicallyAccessedMembers(TrimmedMembers.Record)
             }
 
             Interlocked.Increment(ref _currentLineNumber);
+
+            // Cancellation never splits a line (#951): it is observed once per item, at the top of
+            // the loop, and the writes of one line do not take the token. Passing it here let a
+            // cancellation between two chunks, before the line terminator, or during the writer's own
+            // buffer flush leave a truncated, uncounted line in the output. The cost is that a cancel
+            // waits for the line being written, so a write stalled in the sink is not interrupted.
+            // A write that fails for another reason (an IOException, say) can still leave a partial line.
 #if NET6_0_OR_GREATER
             foreach (var chunk in lineBuffer.GetChunks())
             {
-                await target.WriteAsync(chunk, token).ConfigureAwait(false);
+                await target.WriteAsync(chunk, CancellationToken.None).ConfigureAwait(false);
             }
 #else
             await target.WriteAsync(lineBuffer.ToString()).ConfigureAwait(false);
 #endif
 #if NET11_0_OR_GREATER
-            await target.WriteLineAsync(token).ConfigureAwait(false);
+            await target.WriteLineAsync(CancellationToken.None).ConfigureAwait(false);
 #else
             await target.WriteLineAsync().ConfigureAwait(false);
 #endif
