@@ -190,32 +190,6 @@ public sealed class FixedWidthMetricsTests
     }
 
 
-
-    [Theory]
-    [InlineData("wolfgang.etl.fixedwidth.items.extracted")]
-    [InlineData("wolfgang.etl.fixedwidth.items.loaded")]
-    [InlineData("wolfgang.etl.fixedwidth.items.skipped")]
-    [InlineData("wolfgang.etl.fixedwidth.lines.read")]
-    [InlineData("wolfgang.etl.fixedwidth.operation.duration")]
-    public void Metrics_count_as_enabled_when_any_one_instrument_is_listened_to(string instrumentName)
-    {
-        using var listener = new MeterListener
-        {
-            InstrumentPublished = (instrument, l) =>
-            {
-                if (string.Equals(instrument.Meter.Name, MeterName, StringComparison.Ordinal)
-                    && string.Equals(instrument.Name, instrumentName, StringComparison.Ordinal))
-                {
-                    l.EnableMeasurementEvents(instrument);
-                }
-            },
-        };
-        listener.Start();
-
-        Assert.True(FixedWidthMetrics.AnyEnabled);
-    }
-
-
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
@@ -328,5 +302,47 @@ public sealed class FixedWidthMetricsTests
 
 
         public void Dispose() => _listener.Dispose();
+    }
+}
+
+
+/// <summary>
+/// <see cref="FixedWidthMetrics.AnyEnabled"/> reads process-global instruments, so this theory runs in
+/// the non-parallel <see cref="MetricsStateSensitiveCollection"/>: a listener held by a parallel test
+/// class would enable other instruments and hide a missing term (#970).
+/// </summary>
+[Collection(MetricsStateSensitiveCollection.Name)]
+public sealed class FixedWidthMetricsAnyEnabledTests
+{
+    private const string MeterName = "Wolfgang.Etl.FixedWidth";
+
+
+
+    [Theory]
+    [InlineData("wolfgang.etl.fixedwidth.items.extracted")]
+    [InlineData("wolfgang.etl.fixedwidth.items.loaded")]
+    [InlineData("wolfgang.etl.fixedwidth.items.skipped")]
+    [InlineData("wolfgang.etl.fixedwidth.lines.read")]
+    [InlineData("wolfgang.etl.fixedwidth.operation.duration")]
+    public void Metrics_count_as_enabled_when_any_one_instrument_is_listened_to(string instrumentName)
+    {
+        // Nothing else listens while this collection runs, so the instrument enabled below is the
+        // only one that can make AnyEnabled true.
+        Assert.False(FixedWidthMetrics.AnyEnabled);
+
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (string.Equals(instrument.Meter.Name, MeterName, StringComparison.Ordinal)
+                    && string.Equals(instrument.Name, instrumentName, StringComparison.Ordinal))
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.Start();
+
+        Assert.True(FixedWidthMetrics.AnyEnabled);
     }
 }
