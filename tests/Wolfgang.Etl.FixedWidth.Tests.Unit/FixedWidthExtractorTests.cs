@@ -518,14 +518,14 @@ public class FixedWidthExtractorTests
     [Fact]
     public async Task ExtractAsync_when_BlankLineHandling_is_Skip_blank_line_does_not_count_toward_SkipItemCount()
     {
-        // BlankLineHandling.Skip — blank line is invisible to counting logic.
+        // BlankLineHandling.Skip — the blank line is not an item.
         // With SkipItemCount = 1, the blank line should not consume the skip budget.
         var extractorOptions = new FixedWidthExtractorOptions<PersonRecord>
         {
             BlankLineHandling = BlankLineHandling.Skip,
         };
 
-        var extractor = CreateExtractor( "\n" + // blank — invisible
+        var extractor = CreateExtractor( "\n" + // blank — not an item
                                          "John      Smith     042\n" +  // should be skipped (skip budget = 1)
                                          "Jane      Doe       030", extractorOptions with { SkipItemCount = 1 });
 
@@ -601,9 +601,9 @@ public class FixedWidthExtractorTests
 
 
     [Fact]
-    public async Task ExtractAsync_when_LineFilter_returns_Skip_the_line_is_invisible_to_all_counting()
+    public async Task ExtractAsync_when_LineFilter_returns_Skip_the_line_is_counted_only_as_filtered()
     {
-        // LineAction.Skip lines are invisible — they do not affect any counter.
+        // A LineAction.Skip line is not an item: only CurrentFilteredLineCount counts it.
         var extractorOptions = new FixedWidthExtractorOptions<PersonRecord>
         {
             LineFilter = line => line.StartsWith("#")
@@ -625,6 +625,11 @@ public class FixedWidthExtractorTests
         (
             1,
             extractor.CurrentItemCount
+        );
+        Assert.Equal
+        (
+            1,
+            extractor.CurrentFilteredLineCount
         );
     }
 

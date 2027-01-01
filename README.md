@@ -115,7 +115,7 @@ await using var readStream = File.OpenRead("people.dat");
 using var extractor = new FixedWidthExtractor<PersonRecord>(readStream);
 
 // Loading to a file
-await using var writeStream = File.OpenWrite("output.dat");
+await using var writeStream = File.Create("output.dat");   // File.OpenWrite would not truncate an existing file
 using var loader = new FixedWidthLoader<PersonRecord>(writeStream);
 ```
 
@@ -421,7 +421,7 @@ await EtlPipeline
     .RunAsync();
 ```
 
-Every source and sink has **path**, `Stream`, and `TextReader`/`TextWriter` overloads (plus an existing-`FixedWidthExtractor<T>` overload). **Path** factories own the file stream they open and dispose it when the run finishes, on success or failure; caller-supplied streams, readers, and writers are always left open. The builder methods (`HeaderLineCount`, `MalformedLineHandling`, `FieldDelimiter`, `Encoding`, `WriteHeader`, `ValueConverter`, `IsDryRun`, …) map to the same-named settings of the extractor / loader options records. The mapping is partial: `Schema`, `OnError`, `TrackByteOffset` and `StartByteOffset` have no builder method, so for those construct the extractor with its options record and pass it to the overload that takes an existing `FixedWidthExtractor<T>`; the loader side has no such overload, so a loader `Schema` is not reachable from the pipeline builder.
+Every source and sink has **path**, `Stream`, and `TextReader`/`TextWriter` overloads (plus an existing-`FixedWidthExtractor<T>` overload). **Path** factories own the file stream they open and dispose it when the run finishes, on success or failure; caller-supplied streams, readers, and writers are always left open. The builder methods (`HeaderLineCount`, `MalformedLineHandling`, `FieldDelimiter`, `Encoding`, `WriteHeader`, `ValueConverter`, `IsDryRun`, …) map to the same-named settings of the extractor / loader options records. Since 0.16.0 that includes `Schema`, `OnError`, `TrackByteOffset` and `StartByteOffset` on the extractor builder and `Schema` on the loader builder. For a setting that has no builder method, construct the extractor with its options record and pass it to the overload that takes an existing `FixedWidthExtractor<T>`.
 
 See the [PipelineExtensions](examples/PipelineExtensions) example for a complete, runnable walk-through.
 

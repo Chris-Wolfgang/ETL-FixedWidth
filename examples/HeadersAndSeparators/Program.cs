@@ -254,7 +254,7 @@ public static class Program
             // lines are skipped). The delegate receives the raw line string and returns
             // a LineAction:
             //   - Process: parse the line normally and yield the record
-            //   - Skip: ignore this line entirely (invisible to counting)
+            //   - Skip: ignore this line (not an item; counted in CurrentFilteredLineCount)
             //   - Stop: end extraction immediately (the current line is NOT parsed)
             //
             // Here we stop when a line starts with "TOTAL" — the footer is never
