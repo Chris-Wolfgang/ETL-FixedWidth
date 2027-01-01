@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -55,13 +57,25 @@ public class FixedWidthLoaderOptionsTests
 
 
     [Fact]
-    public void Stream_constructor_when_passed_stream_options_applies_encoding_and_base_members()
+    public async Task Stream_constructor_when_passed_stream_options_applies_encoding_and_base_members()
     {
-        var options = new FixedWidthLoaderStreamOptions { Encoding = Encoding.Unicode, WriteHeader = true };
+        var options = new FixedWidthLoaderStreamOptions { Encoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: false), WriteHeader = true };
+        using var stream = new MemoryStream();
 
-        using var sut = new FixedWidthLoader<PersonRecord>(new MemoryStream(), options);
+        using var sut = new FixedWidthLoader<PersonRecord>(stream, options);
+        await sut.LoadAsync
+        (
+            new[]
+            {
+                new PersonRecord { FirstName = "John", LastName = "Smith", Age = 42 },
+            }.ToAsyncEnumerable()
+        );
 
         Assert.True(sut.WriteHeader);
+
+        // UTF-16 is two bytes per character; the second line is the record, after the header line.
+        var lines = Encoding.Unicode.GetString(stream.ToArray()).Split('\n');
+        Assert.StartsWith("John      Smith     042", lines[1], StringComparison.Ordinal);
     }
 
 
