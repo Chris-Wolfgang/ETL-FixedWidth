@@ -54,30 +54,30 @@ public sealed class StageCorrectnessRegressionTests
 
 
     [Theory]
-    [InlineData(new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, 4)]
-    [InlineData(new byte[] { 0x00, 0x00, 0xFE, 0xFF }, 4)]
-    [InlineData(new byte[] { 0xFF, 0xFE }, 2)]
-    [InlineData(new byte[] { 0xFE, 0xFF }, 2)]
-    [InlineData(new byte[] { 0x41 }, 0)]
-    public async Task The_first_line_offset_starts_after_any_BOM_the_reader_skips(byte[] prefix, int expectedStart)
+    [InlineData("utf-32")]      // BOM FF FE 00 00
+    [InlineData("utf-32BE")]    // BOM 00 00 FE FF
+    [InlineData("utf-16")]      // BOM FF FE
+    [InlineData("utf-16BE")]    // BOM FE FF
+    [InlineData("us-ascii")]    // no BOM
+    public async Task The_byte_offset_after_the_first_line_counts_any_BOM_the_reader_skips(string encodingName)
     {
-        // Only the start offset is checked: a BOM of a different encoding than the configured one
-        // makes the reader decode differently, which byte tracking does not support (see TrackByteOffset).
-        var stream = new MemoryStream(prefix.Concat(Encoding.ASCII.GetBytes("\n")).ToArray());
+        // The stream's own byte-order mark names the encoding the reader decodes with (#882), whatever
+        // encoding was configured. The offset after the only line is then the whole stream: the mark
+        // plus the line in that encoding. Leaving the mark out of the count (#780) gives a smaller number.
+        var encoding = Encoding.GetEncoding(encodingName);
+        var bytes = encoding.GetPreamble().Concat(encoding.GetBytes("ABC00001\n")).ToArray();
         using var extractor = new FixedWidthExtractor<Code>
         (
-            stream,
+            new MemoryStream(bytes),
             new FixedWidthExtractorStreamOptions<Code>
             {
                 Encoding = new UTF8Encoding(false),
                 TrackByteOffset = true,
-                BlankLineHandling = BlankLineHandling.Skip,
-                MalformedLineHandling = MalformedLineHandling.Skip,
             }
         );
 
-        Assert.Empty(await ToListAsync(extractor.ExtractAsync()));
-        Assert.True(extractor.CurrentByteOffset >= expectedStart);
+        Assert.Single(await ToListAsync(extractor.ExtractAsync()));
+        Assert.Equal(bytes.Length, extractor.CurrentByteOffset);
     }
 
 
