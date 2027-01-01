@@ -51,7 +51,7 @@ library whose hot path is inherently allocating.
 
 The benchmark workflows run every class on `net10.0` only. To measure the span
 fast path on an older runtime (the net5.0-7.0 assemblies used to take the
-substring path, [#594]), the benchmark project also targets `net6.0` and `net8.0`,
+substring path, [#594]), the benchmark project also targets `net6.0`, `net8.0` and `net11.0`,
 so BenchmarkDotNet can run the same cases side by side on each runtime:
 
 ```bash

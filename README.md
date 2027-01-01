@@ -482,7 +482,7 @@ See the [Metrics](examples/Metrics) example for a runnable `MeterListener` walk-
 | **Alignment and padding** | `Alignment = FieldAlignment.Left\|Right` with configurable `Pad` character (default space) |
 | **Custom parsing** | `ValueParser` delegate on the extractor for custom extraction logic per field |
 | **Custom conversion** | `ValueConverter` delegate on the loader for custom write formatting per field |
-| **Header rows** | `HasHeader` / `HeaderLineCount` (extractor) and `WriteHeader` (loader) |
+| **Header rows** | `HeaderLineCount` (extractor) and `WriteHeader` (loader) |
 | **Separator lines** | `FieldSeparator` character for visual separator lines between headers and data |
 | **Field delimiters** | `FieldDelimiter` string (e.g. `" \| "`) inserted between fields for human-readable output |
 | **Pagination** | `SkipItemCount` and `MaximumItemCount` for skipping and limiting records |
@@ -516,10 +516,10 @@ The [examples/](examples/) folder contains 16 runnable console projects demonstr
 | [RoundTrip](examples/RoundTrip) | Extract, transform, and reload records end-to-end |
 | [CustomParsersConverters](examples/CustomParsersConverters) | Custom `ValueParser` and `ValueConverter` delegates |
 | [ProgressReporting](examples/ProgressReporting) | Timer-based `IProgress<FixedWidthReport>` callbacks |
-| [ErrorHandling](examples/ErrorHandling) | `BlankLineHandling`, `MalformedLineHandling`, `ErrorPolicy`, and `LineFilter` |
+| [ErrorHandling](examples/ErrorHandling) | `BlankLineHandling`, `MalformedLineHandling`, and `ErrorPolicy` |
 | [FieldDelimiter](examples/FieldDelimiter) | Delimited output (e.g. `" \| "`) for human-readable tables |
 | [SkipAndMax](examples/SkipAndMax) | `SkipItemCount` and `MaximumItemCount` for pagination |
-| [HeadersAndSeparators](examples/HeadersAndSeparators) | `WriteHeader`, `HasHeader`, and `FieldSeparator` |
+| [HeadersAndSeparators](examples/HeadersAndSeparators) | `WriteHeader`, `HeaderLineCount`, `FieldSeparator`, and `LineFilter` |
 | [PipelineExtensions](examples/PipelineExtensions) | Compose extract → transform → load as one `EtlPipeline` fluent chain |
 | [Metrics](examples/Metrics) | Subscribe to the `Wolfgang.Etl.FixedWidth` meter and read throughput/duration metrics |
 | [SchemaBuilder](examples/SchemaBuilder) | Define a layout in code with `FixedWidthSchemaBuilder<T>` instead of attributes |
