@@ -96,14 +96,18 @@ internal static class Program
     // --- Scenario 3: compose the whole flow as one EtlPipeline chain ------------
     private static async Task<int> PipelineCompositionAsync(string data)
     {
+        // The loader is created here, not by .FixedWidthLoader<Customer>(TextWriter.Null), so the scenario
+        // can report how many records reached the sink. The nightly gate compares that count.
+        using var loader = new FixedWidthLoader<Customer>(TextWriter.Null);
+
         await EtlPipeline
             .Create()
             .FixedWidthExtractor<Customer>(new StringReader(data))
-            .FixedWidthLoader<Customer>(TextWriter.Null)
+            .To(loader)
             .RunAsync()
             .ConfigureAwait(false);
 
-        return Lines;
+        return loader.CurrentItemCount;
     }
 
 
