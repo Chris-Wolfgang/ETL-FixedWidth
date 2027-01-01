@@ -91,7 +91,12 @@ public sealed class LoaderCancellationLineIntegrityTests
 
 
 
-#if NETCOREAPP3_0_OR_GREATER
+        // MemoryStream names this parameter 'buffer' from .NET 6 and 'source' before that; an override
+        // has to match the declaration it overrides on each target framework.
+#if NET6_0_OR_GREATER
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            => new ValueTask(WriteAsync(buffer.ToArray(), 0, buffer.Length, cancellationToken));
+#elif NETCOREAPP3_0_OR_GREATER
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
             => new ValueTask(WriteAsync(source.ToArray(), 0, source.Length, cancellationToken));
 #endif
