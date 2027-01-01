@@ -35,7 +35,7 @@
 //
 // BlankLineHandling controls what happens with completely empty lines:
 //   - ThrowException (default) — throws LineTooShortException
-//   - Skip           — silently skips blank lines (invisible to all counting)
+//   - Skip           — skips blank lines (counted in CurrentFilteredLineCount)
 //   - ReturnDefault  — yields a default record for blank lines
 // =============================================================================
 
@@ -222,9 +222,10 @@ public static class Program
             MalformedLineHandling = MalformedLineHandling.Skip,
 
             // Also skip blank lines so they do not cause errors.
-            // When BlankLineHandling is Skip, blank lines are invisible to all
-            // counting logic — they do not affect SkipItemCount, MaximumItemCount,
-            // CurrentSkippedItemCount or CurrentRejectedItemCount.
+            // When BlankLineHandling is Skip, a blank line is not an item — it
+            // does not affect SkipItemCount, MaximumItemCount,
+            // CurrentSkippedItemCount or CurrentRejectedItemCount. It is counted
+            // in CurrentFilteredLineCount.
             BlankLineHandling = BlankLineHandling.Skip,
         };
 
@@ -241,13 +242,15 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine($"  Total extracted:  {extractor.CurrentItemCount}");
         Console.WriteLine($"  Total rejected:   {extractor.CurrentRejectedItemCount}");
+        Console.WriteLine($"  Total filtered:   {extractor.CurrentFilteredLineCount}");
         Console.WriteLine($"  Total lines read: {extractor.CurrentLineNumber}");
 
         // The rejected count tells you how many lines had problems.
         // In this example, 2 lines are rejected (the too-short line and
-        // the line with an unparseable decimal). The blank line is
-        // invisible when BlankLineHandling is Skip, so it does not
-        // appear in any count.
+        // the line with an unparseable decimal). The blank line is not
+        // rejected when BlankLineHandling is Skip; it is counted in
+        // CurrentFilteredLineCount, so that
+        // lines read = extracted + skipped + rejected + filtered.
     }
 
 

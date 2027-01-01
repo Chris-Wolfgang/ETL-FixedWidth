@@ -13,9 +13,10 @@ public enum LineAction
 
     /// <summary>
     /// Skip this line without parsing it. The extractor continues reading
-    /// subsequent lines. The line is invisible to all counting logic — it does
-    /// not count toward <c>SkipItemCount</c>, <c>MaximumItemCount</c>, or
-    /// <c>CurrentSkippedItemCount</c>.
+    /// subsequent lines. The line is not an item — it does not count toward
+    /// <c>SkipItemCount</c>, <c>MaximumItemCount</c>, or
+    /// <c>CurrentSkippedItemCount</c>. It is counted in
+    /// <c>CurrentFilteredLineCount</c>.
     /// </summary>
     Skip = 1,
 
