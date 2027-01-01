@@ -4,6 +4,7 @@ using Wolfgang.Etl.FixedWidth.Attributes;
 using Wolfgang.Etl.FixedWidth.Enums;
 using Wolfgang.Etl.FixedWidth.Exceptions;
 using Wolfgang.Etl.FixedWidth.Parsing;
+using Wolfgang.Etl.FixedWidth.Tests.Unit.Globalization;
 using Xunit;
 
 namespace Wolfgang.Etl.FixedWidth.Tests.Unit;
@@ -944,6 +945,10 @@ public class FixedWidthConverterTests
     [Fact]
     public void ConvertToString_when_value_is_DateTime_and_Format_is_set_uses_InvariantCulture()
     {
+        // ar-SA's default calendar is not Gregorian, so formatting with the current culture
+        // would not print the year as 1990.
+        using var _ = new CultureSwapper("ar-SA");
+
         var dt = new DateTime
         (
             1990,
@@ -973,6 +978,9 @@ public class FixedWidthConverterTests
     [Fact]
     public void ConvertToString_when_value_is_decimal_and_Format_is_null_uses_InvariantCulture()
     {
+        // de-DE writes the decimal separator as a comma.
+        using var _ = new CultureSwapper("de-DE");
+
         var result = FixedWidthConverter.ConvertToString
         (
             1234.56m,
