@@ -356,9 +356,10 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// <list type="bullet">
     ///   <item><see cref="BlankLineHandling.ThrowException"/> (default) — always throws
     ///   a <see cref="Exceptions.LineTooShortException"/> regardless of position.</item>
-    ///   <item><see cref="BlankLineHandling.Skip"/> — the line is invisible to all counting
-    ///   logic. Does not count toward <see cref="ExtractorBase{TRecord,FixedWidthReport}.SkipItemCount"/>
-    ///   or <see cref="ExtractorBase{TRecord,FixedWidthReport}.MaximumItemCount"/>.</item>
+    ///   <item><see cref="BlankLineHandling.Skip"/> — the line is skipped and is not an item.
+    ///   Does not count toward <see cref="ExtractorBase{TRecord,FixedWidthReport}.SkipItemCount"/>
+    ///   or <see cref="ExtractorBase{TRecord,FixedWidthReport}.MaximumItemCount"/>; it is counted in
+    ///   <see cref="CurrentFilteredLineCount"/>.</item>
     ///   <item><see cref="BlankLineHandling.ReturnDefault"/> — a default
     ///   <typeparamref name="TRecord"/> instance is yielded. Counts toward the skip budget
     ///   if within <see cref="ExtractorBase{TRecord,FixedWidthReport}.SkipItemCount"/>, otherwise
@@ -389,10 +390,10 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// <remarks>
     /// Evaluated after <see cref="BlankLineHandling"/> — blank lines never reach the filter.
     /// Evaluated before the skip budget and <see cref="ExtractorBase{TRecord,FixedWidthReport}.MaximumItemCount"/>.
-    /// Both <see cref="LineAction.Skip"/> and <see cref="LineAction.Stop"/> are invisible
-    /// to all counting logic — they do not affect <see cref="ExtractorBase{TRecord,FixedWidthReport}.SkipItemCount"/>,
+    /// A line answered with <see cref="LineAction.Skip"/> or <see cref="LineAction.Stop"/> is not
+    /// an item — it does not affect <see cref="ExtractorBase{TRecord,FixedWidthReport}.SkipItemCount"/>,
     /// <see cref="ExtractorBase{TRecord,FixedWidthReport}.MaximumItemCount"/>, or
-    /// <c>CurrentSkippedItemCount</c>.
+    /// <c>CurrentSkippedItemCount</c>. It is counted in <see cref="CurrentFilteredLineCount"/>.
     /// Defaults to a function that always returns <see cref="LineAction.Process"/>.
     /// </remarks>
     /// <example>
