@@ -218,7 +218,11 @@ jobs:
         run: |
           set -euo pipefail
           # Capture first so a failed API call fails the step instead of reading as "no commits".
-          authors=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | (.author.login // "<no GitHub user>")')
+          # A commit counts as Dependabot's only when GitHub verified its signature.
+          # .author.login comes from the git author email, which anyone with push access
+          # can set (and which an amend or rebase of a Dependabot commit keeps), while
+          # Dependabot's own commits are signed by GitHub.
+          authors=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | if (.author.login == "dependabot[bot]" and .commit.verification.verified == true) then "dependabot[bot]" else ((.author.login // "<no GitHub user>") + (if .commit.verification.verified == true then "" else " (unverified commit " + .sha[0:7] + ")" end)) end')
           if [ -z "$authors" ]; then
             echo "::error::The commits API returned no commits for PR #$PR_NUMBER."
             exit 1
