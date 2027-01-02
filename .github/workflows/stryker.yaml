@@ -147,6 +147,7 @@ jobs:
     outputs:
       runs: ${{ steps.run.outputs.runs }}
       score: ${{ steps.score.outputs.score }}
+      score-entries: ${{ steps.score.outputs.entries }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -253,8 +254,11 @@ jobs:
             label=$(cat "${log%.log}.label")
             score=$(grep -oE 'final mutation score is [0-9]+(\.[0-9]+)?' "$log" | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)
             if [ -z "$score" ]; then
-              echo "::warning::Could not parse a mutation score for '$label'."
-              score=0
+              # No score line means the run did not measure anything (it failed in build
+              # or analysis). Leave it out: a 0 on the trend chart would read as a real
+              # collapse of the score.
+              echo "::warning::Could not parse a mutation score for '$label'; leaving it out of the chart."
+              continue
             fi
             echo "$label: ${score} %"
             name="Mutation score"
@@ -262,8 +266,13 @@ jobs:
             entries+=("$(jq -cn --arg n "$name" --argjson v "$score" '{name:$n,unit:"%",value:$v}')")
             if [ -z "$lowest" ] || [ "$(printf '%s\n%s\n' "$score" "$lowest" | sort -g | head -1)" = "$score" ]; then lowest="$score"; fi
           done
-          printf '%s\n' "${entries[@]}" | jq -s . > mutation-score.json
-          echo "score=$lowest" >> "$GITHUB_OUTPUT"
+          if [ "${#entries[@]}" -eq 0 ]; then
+            echo '[]' > mutation-score.json
+          else
+            printf '%s\n' "${entries[@]}" | jq -s . > mutation-score.json
+          fi
+          echo "entries=${#entries[@]}" >> "$GITHUB_OUTPUT"
+          echo "score=${lowest:-n/a}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Stryker report
         if: always() && steps.run.outputs.runs != ''
@@ -303,7 +312,8 @@ jobs:
       - name: Publish mutation-score history to gh-pages
         # Trend chart under gh-pages /dev/stryker (same action and pin as the BDN
         # benchmark charts). Non-PR only: one data point per scheduled/manual run.
-        if: always()
+        # Skipped when no run reported a score: there is no data point to add.
+        if: always() && needs.stryker.outputs.score-entries != '' && needs.stryker.outputs.score-entries != '0'
         uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc  # v1.22.2
         with:
           name: Mutation score
@@ -347,19 +357,20 @@ jobs:
           floors=$(for cfg in stryker-config.json tests/**/stryker-config.json; do
             [ -f "$cfg" ] && jq -r --arg c "$cfg" '"\($c): \(.["stryker-config"].thresholds.break // "none")"' "$cfg"
           done | paste -sd ';' - || true)
-          score="$STRYKER_SCORE"
+          # "n/a" when no run reported a score (see the 'Extract mutation scores' step).
+          if [ -z "$STRYKER_SCORE" ] || [ "$STRYKER_SCORE" = "n/a" ]; then score_text="n/a"; else score_text="${STRYKER_SCORE} %"; fi
 
           {
             echo "## Surviving mutants: ${count}"
             echo ""
-            echo "Lowest mutation score this run: **${score} %** (break floor: ${floors:-none}). Kill these to raise it:"
+            echo "Lowest mutation score this run: **${score_text}** (break floor: ${floors:-none}). Kill these to raise it:"
             echo ""
             printf '%s\n' "$survivors"
           } >> "$GITHUB_STEP_SUMMARY"
 
           title="Mutation survivors (${count}) - kill these to raise the score"
-          body=$(printf '_Auto-updated by the Stryker workflow (run %s). Lowest mutation score **%s %%** (break floor: %s)._\n\n%s\n' \
-                   "$GITHUB_RUN_ID" "$score" "${floors:-none}" "$survivors")
+          body=$(printf '_Auto-updated by the Stryker workflow (run %s). Lowest mutation score **%s** (break floor: %s)._\n\n%s\n' \
+                   "$GITHUB_RUN_ID" "$score_text" "${floors:-none}" "$survivors")
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "kind:mutation-survives" \
                        --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -z "$existing" ]; then
@@ -368,8 +379,8 @@ jobs:
             exit 0
           fi
           if [ "$count" -eq 0 ]; then
-            comment=$(printf 'No surviving mutants in run %s (lowest mutation score **%s %%**, break floor: %s). Closing.' \
-                        "$GITHUB_RUN_ID" "$score" "${floors:-none}")
+            comment=$(printf 'No surviving mutants in run %s (lowest mutation score **%s**, break floor: %s). Closing.' \
+                        "$GITHUB_RUN_ID" "$score_text" "${floors:-none}")
             gh issue close "$existing" --repo "$GITHUB_REPOSITORY" --comment "$comment" || true
           else
             gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" || true
