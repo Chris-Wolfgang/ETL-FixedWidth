@@ -32,7 +32,6 @@
     <SignAssembly>False</SignAssembly>
     <PackageTags>ETL;Extract-Transform-Load;FixedWidth;Fixed-Width;Fixed-Length;Positional;FlatFile;Text-File;Data-Pipeline;Parser;Formatter;IAsyncEnumerable;Streaming;dotnet;Wolfgang-ETL;Wolfgang.Etl.Abstractions</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <ApplicationIcon>icon.ico</ApplicationIcon>
     <PackageIcon>icon_256.png</PackageIcon>
   </PropertyGroup>
 
@@ -40,10 +39,6 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Content Include="icon.ico" />
-  </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\assets\icon_256.png">
