@@ -536,7 +536,15 @@ public class FixedWidthExtractor<[DynamicallyAccessedMembers(TrimmedMembers.Reco
     /// HeaderLineCount = 1,
     /// </code>
     /// </example>
-    public int HeaderLineCount { get => _headerLineCount; [Obsolete("Configure HeaderLineCount through FixedWidthExtractorOptions<TRecord> passed to the constructor instead. This setter will be removed in a future release.")] set => _headerLineCount = value; }
+    /// <exception cref="ArgumentOutOfRangeException">The value being set is negative.</exception>
+    public int HeaderLineCount
+    {
+        get => _headerLineCount;
+        [Obsolete("Configure HeaderLineCount through FixedWidthExtractorOptions<TRecord> passed to the constructor instead. This setter will be removed in a future release.")]
+        set => _headerLineCount = value >= 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "HeaderLineCount cannot be negative.");
+    }
 
 
 
