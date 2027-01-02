@@ -1,7 +1,8 @@
 name: Deploy DocFX Pages
 
 on:
-  # Called by release.yaml after a GitHub Release is published.
+  # Called by release.yaml after the NuGet push. It does not wait for the GitHub
+  # release to be published.
   # Callers may pass an explicit 'version' string (e.g. v1.2.3); when omitted,
   # the destination directory is derived from github.ref_name automatically.
   workflow_call:
