@@ -37,6 +37,9 @@ Benchmarks are matched by FullName. One present on only one side (a benchmark ad
 removed or renamed by the PR) is listed as a warning but does not fail the gate on its
 own; a run that matches NO benchmark at all (empty or partial report, or every name
 changed) fails with exit 3, because a gate that compared nothing has proved nothing.
+A benchmark whose report entry has no statistics (BenchmarkDotNet writes `"Statistics": null`
+for one that failed to run) or whose baseline value is zero or negative cannot be compared
+either: it is listed as a warning and left out.
 
 Exit codes: 0 = no real regression, 1 = at least one benchmark regressed past both
 thresholds, 2 = usage/parse error, 3 = no benchmark could be compared.
@@ -52,9 +55,17 @@ def read_json_text(path):
 
 
 def load_bdn_report(text, statistic):
-    """BDN JSON report -> {full_name: statistic_ns}."""
+    """BDN JSON report -> ({full_name: statistic_ns}, [full names that have no statistics])."""
     data = json.loads(text)
-    return {b["FullName"]: float(b["Statistics"][statistic]) for b in data.get("Benchmarks", [])}
+    values = {}
+    no_statistics = []
+    for b in data.get("Benchmarks", []):
+        statistics = b.get("Statistics")
+        if statistics is None:
+            no_statistics.append(b["FullName"])
+            continue
+        values[b["FullName"]] = float(statistics[statistic])
+    return values, no_statistics
 
 
 def load_chart_baseline(text):
@@ -71,7 +82,7 @@ def load_chart_baseline(text):
 
 
 def load_baseline(path):
-    """Returns (values, statistic, description). A BDN report is compared by median; data.js by mean."""
+    """Returns (values, no_statistics, statistic, description). A BDN report is compared by median; data.js by mean."""
     text = read_json_text(path)
     stripped = text.lstrip()
     if stripped.startswith("{"):
@@ -80,8 +91,9 @@ def load_baseline(path):
         except json.JSONDecodeError:
             data = None
         if isinstance(data, dict) and "Benchmarks" in data:
-            return load_bdn_report(stripped, "Median"), "Median", "same-runner BDN report (median vs median)"
-    return load_chart_baseline(text), "Mean", "gh-pages chart baseline (mean vs mean; the chart stores no median)"
+            values, no_statistics = load_bdn_report(stripped, "Median")
+            return values, no_statistics, "Median", "same-runner BDN report (median vs median)"
+    return load_chart_baseline(text), [], "Mean", "gh-pages chart baseline (mean vs mean; the chart stores no median)"
 
 
 def method_glob(full_name):
@@ -95,20 +107,30 @@ def main(argv):
     if len(argv) not in (5, 6):
         print(__doc__)
         return 2
-    baseline, statistic, description = load_baseline(argv[2])
-    current = load_bdn_report(read_json_text(argv[1]), statistic)
-    ratio_threshold = float(argv[3])
-    floor_ns = float(argv[4])
+    # A report that cannot be read or does not have the expected shape is exit 2, not a
+    # traceback: Python exits 1 on an unhandled exception, and 1 means "regressed".
+    try:
+        baseline, baseline_no_statistics, statistic, description = load_baseline(argv[2])
+        current, current_no_statistics = load_bdn_report(read_json_text(argv[1]), statistic)
+        ratio_threshold = float(argv[3])
+        floor_ns = float(argv[4])
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+        print(f"::error::Could not read the gate's inputs: {type(error).__name__}: {error}")
+        return 2
     regressed_out = argv[5] if len(argv) == 6 else None
 
     regressions = []
+    non_positive_baseline = []
     compared = 0
     print(f"Baseline: {description}")
     print(f"Gate: fail only if ratio >= {ratio_threshold:.2f}x AND abs delta >= {floor_ns:,.0f} ns\n")
     print(f"{'benchmark':<70} {'current':>14} {'baseline':>14} {'ratio':>7} {'delta ns':>14}")
     for name, cur in sorted(current.items()):
         base = baseline.get(name)
-        if base is None or base <= 0:
+        if base is None:
+            continue
+        if base <= 0:
+            non_positive_baseline.append(name)
             continue
         compared += 1
         ratio = cur / base
@@ -124,8 +146,15 @@ def main(argv):
         print(f"{short:<70} {cur:>14,.0f} {base:>14,.0f} {ratio:>6.2f}x {delta:>14,.0f}{flag}")
     print()
 
-    no_baseline = sorted(name for name in current if baseline.get(name) is None)
-    not_run = sorted(name for name in baseline if name not in current)
+    without_statistics = set(current_no_statistics) | set(baseline_no_statistics)
+    no_baseline = sorted(name for name in current if baseline.get(name) is None and name not in without_statistics)
+    not_run = sorted(name for name in baseline if name not in current and name not in without_statistics)
+    for name in sorted(current_no_statistics):
+        print(f"::warning::{name} has no statistics in the current report (it did not run to completion) - not compared.")
+    for name in sorted(baseline_no_statistics):
+        print(f"::warning::{name} has no statistics in the baseline report (it did not run to completion) - not compared.")
+    for name in non_positive_baseline:
+        print(f"::warning::The baseline value for {name} is zero or negative - not compared.")
     for name in no_baseline:
         print(f"::warning::No baseline for {name} (new or renamed benchmark) - not compared.")
     for name in not_run:
