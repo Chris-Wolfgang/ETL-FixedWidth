@@ -163,9 +163,10 @@ The deploy steps that docfx.yaml runs in both cases:
 ```
 
 A plain `git push` to `main` does **not** redeploy the docs — the
-gh-pages content updates only via Path 1 (publishing a GitHub
-Release) or Path 2 (manually running `docfx.yaml` from the Actions
-tab).
+gh-pages content updates only via Path 1 (pushing a `v*` tag;
+`release.yaml` deploys the docs after the NuGet push and does not
+wait for the GitHub release to be published) or Path 2 (manually
+running `docfx.yaml` from the Actions tab).
 
 `deploy_as_latest` defaults to true. The escape hatch is for the
 Path 2 manual case where you want to rebuild and republish the

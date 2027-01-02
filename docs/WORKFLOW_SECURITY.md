@@ -39,6 +39,8 @@ Protected files are the files that shape what CI checks:
 - `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` (any folder: MSBuild
   imports the nearest one, so a nested copy overrides the root settings for its subtree)
 - `BannedSymbols.txt`, `coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `global.json`
+- `.gitleaksignore`, `.semgrepignore` (root only): the secrets scan and Semgrep read them from the
+  PR's own checkout, so an entry could hide a finding in the same PR
 - `.github/license-audit/*.json`, `.github/requirements/*`, `.github/zizmor.yml`
 - `stryker-config.json` (any folder) and `benchmarks/**/scripts/regression-gate.py`: PR-run gates read
   their thresholds from the PR's own checkout
