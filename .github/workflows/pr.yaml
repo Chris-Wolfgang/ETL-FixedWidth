@@ -641,8 +641,11 @@ jobs:
               continue
             fi
 
-            # Check if this is a multi-targeting project
-            framework_count=$(echo "$frameworks" | wc -l)
+            # Check if this is a multi-targeting project. Count the frameworks the project
+            # declares, not the ones this OS can build: a project with several declared
+            # frameworks and one compatible one must still be built with --framework,
+            # or MSBuild builds the incompatible ones too.
+            framework_count=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -c . || true)
 
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
@@ -1580,8 +1583,11 @@ jobs:
               continue
             fi
 
-            # Check if this is a multi-targeting project
-            framework_count=$(echo "$frameworks" | wc -l)
+            # Check if this is a multi-targeting project. Count the frameworks the project
+            # declares, not the ones this OS can build: a project with several declared
+            # frameworks and one compatible one must still be built with --framework,
+            # or MSBuild builds the incompatible ones too.
+            framework_count=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -c . || true)
 
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
@@ -2037,8 +2043,11 @@ jobs:
               continue
             fi
             
-            # Check if this is a multi-targeting project
-            framework_count=$(echo "$frameworks" | wc -l)
+            # Check if this is a multi-targeting project. Count the frameworks the project
+            # declares, not the ones this OS can build: a project with several declared
+            # frameworks and one compatible one must still be built with --framework,
+            # or MSBuild builds the incompatible ones too.
+            framework_count=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -c . || true)
             
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
@@ -2352,8 +2361,11 @@ jobs:
               continue
             fi
             
-            # Check if this is a multi-targeting project
-            framework_count=$(echo "$frameworks" | wc -l)
+            # Check if this is a multi-targeting project. Count the frameworks the project
+            # declares, not the ones this OS can build: a project with several declared
+            # frameworks and one compatible one must still be built with --framework,
+            # or MSBuild builds the incompatible ones too.
+            framework_count=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -c . || true)
             
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
