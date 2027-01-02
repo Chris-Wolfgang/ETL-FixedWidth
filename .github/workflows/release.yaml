@@ -75,12 +75,28 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if is_draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' 2>/dev/null) && [ "$is_draft" = "false" ]; then
-            echo "::error::Release '${GITHUB_REF_NAME}' is already published, so this run cannot attach its assets. It was most likely published directly in the UI."
-            echo "::error::Delete the release and the tag, then push the tag again (optionally after saving a DRAFT release in the UI). See repo-template issue #340."
+          # Only "there is no such release" may pass as "not published". Any other failed
+          # lookup (server error, rate limit, bad credentials) says nothing about the
+          # release, so it stops the run here, before anything is pushed to NuGet.
+          err_file="$RUNNER_TEMP/release-view.err"
+          if is_draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' 2>"$err_file"); then
+            if [ "$is_draft" = "false" ]; then
+              echo "::error::Release '${GITHUB_REF_NAME}' is already published, so this run cannot attach its assets. It was most likely published directly in the UI."
+              echo "::error::Delete the release and the tag, then push the tag again (optionally after saving a DRAFT release in the UI). See repo-template issue #340."
+              exit 1
+            fi
+            if [ "$is_draft" != "true" ]; then
+              echo "::error::Unexpected answer '${is_draft}' when reading whether release '${GITHUB_REF_NAME}' is a draft."
+              exit 1
+            fi
+            echo "Release ${GITHUB_REF_NAME} is a draft; continuing."
+          elif grep -qiE 'release not found|HTTP 404' "$err_file"; then
+            echo "No published release for ${GITHUB_REF_NAME}; continuing."
+          else
+            echo "::error::Could not read the state of release '${GITHUB_REF_NAME}', so this run cannot tell whether it is already published. Re-run the job."
+            cat "$err_file"
             exit 1
           fi
-          echo "No published release for ${GITHUB_REF_NAME}; continuing."
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
