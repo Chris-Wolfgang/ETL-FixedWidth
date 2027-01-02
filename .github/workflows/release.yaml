@@ -539,6 +539,37 @@ jobs:
           Write-Host "✅ NuGet packages created successfully" -ForegroundColor Green
           "has-packages=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      # A library package has no use for content/ or contentFiles/: NuGet adds every such
+      # file to each consuming project as a Content item (0.16.0 shipped icon.ico that way).
+      - name: Refuse a package that ships content files
+        shell: pwsh
+        run: |
+          $packages = Get-ChildItem -Path 'nuget-packages' -Filter '*.nupkg' -ErrorAction SilentlyContinue
+          if (-not $packages) {
+            Write-Host "No .nupkg files found - nothing to check"
+            exit 0
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $bad = 0
+          foreach ($package in $packages) {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+            try {
+              $content = @($zip.Entries | Where-Object { $_.FullName -match '^(content|contentFiles)/' } | ForEach-Object { $_.FullName })
+            }
+            finally {
+              $zip.Dispose()
+            }
+            if ($content.Count -gt 0) {
+              $bad++
+              Write-Host "::error::$($package.Name) ships $($content.Count) content file(s), which NuGet would add to every consuming project:"
+              $content | ForEach-Object { Write-Host "  $_" }
+            }
+            else {
+              Write-Host "✅ $($package.Name): no content/ or contentFiles/ entries"
+            }
+          }
+          if ($bad -gt 0) { exit 1 }
+
       - name: Smoke test NuGet package installation
         shell: pwsh
         run: |
