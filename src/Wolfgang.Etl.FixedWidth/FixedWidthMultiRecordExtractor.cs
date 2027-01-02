@@ -405,11 +405,14 @@ public sealed class FixedWidthMultiRecordExtractor : ExtractorBase<object, Fixed
     /// <remarks>
     /// Reading it returns the value in effect. A value set here wins over the options record.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     [Obsolete("Set HeaderLineCount on FixedWidthMultiRecordExtractorOptions and pass it to the constructor instead. This property will be removed in a future release.")]
     public int HeaderLineCount
     {
         get => EffectiveHeaderLineCount;
-        init => _headerLineCount = value;
+        init => _headerLineCount = value >= 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "HeaderLineCount cannot be negative.");
     }
 
 
